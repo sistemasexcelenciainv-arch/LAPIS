@@ -9,5 +9,6 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.0"
+    "@aws-sdk/client-s3": "^3.850.0"
   }
 }
