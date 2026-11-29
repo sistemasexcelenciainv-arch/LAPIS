@@ -408,6 +408,57 @@
             </div>
 
             <!-- Campos Principales del Formulario -->
+            
+<div class="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-4">
+    <div>
+        <h3 class="font-bold text-emerald-950">
+            Ubicación física de la bóveda
+        </h3>
+        <p class="text-xs text-slate-600 mt-1">
+            Verifica la ubicación detectada y corrige los datos si es necesario.
+        </p>
+    </div>
+
+    <div>
+        <label for="fieldCementerio" class="block text-sm font-bold mb-1">
+            Cementerio
+        </label>
+        <select id="fieldCementerio" required
+            class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white text-sm">
+            <option value="">Cargando cementerios...</option>
+        </select>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+            <label for="fieldPabellon" class="block text-sm font-bold mb-1">
+                Pabellón
+            </label>
+            <input id="fieldPabellon" type="number" min="1" step="1"
+                placeholder="Ej. 29"
+                class="w-full px-3 py-3 rounded-xl border border-slate-300 bg-white">
+        </div>
+
+        <div>
+            <label for="fieldGaleria" class="block text-sm font-bold mb-1">
+                Galería
+            </label>
+            <input id="fieldGaleria" type="number" min="1" step="1"
+                placeholder="Ej. 3"
+                class="w-full px-3 py-3 rounded-xl border border-slate-300 bg-white">
+        </div>
+
+        <div>
+            <label for="fieldFila" class="block text-sm font-bold mb-1">
+                Fila
+            </label>
+            <input id="fieldFila" type="number" min="1" step="1"
+                placeholder="Ej. 1"
+                class="w-full px-3 py-3 rounded-xl border border-slate-300 bg-white">
+        </div>
+    </div>
+</div>
+
             <div class="mt-5 space-y-5">
                 <div>
                     <label for="fieldCodigoOriginal" class="block text-sm font-bold text-slate-800 mb-1.5">Código original</label>
