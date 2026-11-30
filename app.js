@@ -37,27 +37,46 @@ document.addEventListener('DOMContentLoaded', () => {
         selector.innerHTML =
             '<option value="">Consultando cementerios...</option>';
 
+    
         try {
 
+            // PRIMERO: verificar y renovar la sesión
+            const sessionResponse = await fetch('/api/auth-session', {
+                method: 'GET',
+                credentials: 'same-origin',
+                cache: 'no-store'
+            });
+
+            const session = await sessionResponse.json();
+
+            if (!sessionResponse.ok || !session.authenticated) {
+                throw new Error(
+                    session.error || 'No se pudo validar la sesión.'
+                );
+            }
+
+            // SEGUNDO: consultar los cementerios
             const response = await fetch('/api/vaults', {
                 method: 'GET',
                 credentials: 'same-origin',
                 cache: 'no-store'
             });
 
-            const data = await response.json();
+            const result = await response.json();
 
             if (!response.ok) {
                 throw new Error(
-                    data.error || 'Error consultando inventario.'
+                    result.error || 'Error consultando cementerios.'
                 );
             }
 
-            if (!Array.isArray(data.cementerios)) {
-                throw new Error('Respuesta de cementerios inválida.');
+            if (!Array.isArray(result.cementerios)) {
+                throw new Error(
+                    'La API no devolvió el listado de cementerios.'
+                );
             }
 
-            const activos = data.cementerios.filter(
+            const activos = result.cementerios.filter(
                 item => item.estado === true
             );
 
@@ -69,37 +88,38 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
-            const primera = document.createElement('option');
-            primera.value = '';
-            primera.textContent = 'Selecciona un cementerio';
+            const placeholder = document.createElement('option');
+            placeholder.value = '';
+            placeholder.textContent = 'Selecciona un cementerio';
 
-            selector.appendChild(primera);
+            selector.appendChild(placeholder);
 
             activos.forEach(item => {
-
                 const option = document.createElement('option');
-
                 option.value = String(item.id);
                 option.textContent = item.nombre;
-
                 selector.appendChild(option);
-
             });
 
-            console.info(
+            console.log(
                 '[LAPIS] Cementerios cargados:',
-                activos.length
+                activos
             );
 
         } catch (error) {
 
-            console.error(
-                '[LAPIS] Error cargando cementerios:',
-                error
-            );
+            console.error('[LAPIS CEMENTERIOS]', error);
 
             selector.innerHTML =
                 '<option value="">Error cargando cementerios</option>';
+
+            showToast(
+                'Error cargando cementerios: ' + error.message,
+                'error'
+            );
+
+        }
+
 
         }
     }
