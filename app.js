@@ -6,6 +6,108 @@
  * - Exportación a Excel (.CSV) y PDF Individual de 2 Hojas
  */
 document.addEventListener('DOMContentLoaded', () => {
+    
+    // ============================================
+    // LAPIS - CORRECCIÓN DE FICHA Y CEMENTERIOS
+    // ============================================
+
+    // Compatibilidad: evitar errores si los botones
+    // antiguos de Excel ya fueron retirados del HTML.
+    ['btnCopyExcelRow', 'btnExportCsv'].forEach(id => {
+        if (!document.getElementById(id)) {
+            const button = document.createElement('button');
+            button.id = id;
+            button.type = 'button';
+            button.hidden = true;
+            button.style.display = 'none';
+            document.body.appendChild(button);
+        }
+    });
+
+    // CARGA REAL DE CEMENTERIOS ACTIVOS
+    async function lapisCargarCementerios() {
+
+        const selector = document.getElementById('fieldCementerio');
+
+        if (!selector) {
+            console.error('[LAPIS] No existe fieldCementerio.');
+            return;
+        }
+
+        selector.innerHTML =
+            '<option value="">Consultando cementerios...</option>';
+
+        try {
+
+            const response = await fetch('/api/vaults', {
+                method: 'GET',
+                credentials: 'same-origin',
+                cache: 'no-store'
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    data.error || 'Error consultando inventario.'
+                );
+            }
+
+            if (!Array.isArray(data.cementerios)) {
+                throw new Error('Respuesta de cementerios inválida.');
+            }
+
+            const activos = data.cementerios.filter(
+                item => item.estado === true
+            );
+
+            selector.innerHTML = '';
+
+            if (activos.length === 0) {
+                selector.innerHTML =
+                    '<option value="">No hay cementerios activos</option>';
+                return;
+            }
+
+            const primera = document.createElement('option');
+            primera.value = '';
+            primera.textContent = 'Selecciona un cementerio';
+
+            selector.appendChild(primera);
+
+            activos.forEach(item => {
+
+                const option = document.createElement('option');
+
+                option.value = String(item.id);
+                option.textContent = item.nombre;
+
+                selector.appendChild(option);
+
+            });
+
+            console.info(
+                '[LAPIS] Cementerios cargados:',
+                activos.length
+            );
+
+        } catch (error) {
+
+            console.error(
+                '[LAPIS] Error cargando cementerios:',
+                error
+            );
+
+            selector.innerHTML =
+                '<option value="">Error cargando cementerios</option>';
+
+        }
+    }
+
+    // ============================================
+    // FIN DE LA CORRECCIÓN
+    // ============================================
+
     // Referencias a elementos del DOM
     const dropZone = document.getElementById('dropZone');
     const fileInput = document.getElementById('fileInput');
