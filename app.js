@@ -30,9 +30,100 @@ document.addEventListener('DOMContentLoaded', () => {
 // LAPIS - GUARDADO REAL DE BOVEDAS
 // ============================================
 
+
+// ============================================
+// LAPIS - OPTIMIZACION Y GUARDADO DE BOVEDAS
+// ============================================
+
+// Optimiza la fotografía original del escáner antes de enviarla a R2.
+async function optimizarFotoParaRegistro(imageSource) {
+    const MAX_BYTES = 2.3 * 1024 * 1024;
+    const MAX_DIMENSION = 2200;
+
+    const image = new Image();
+    image.src = imageSource;
+
+    await new Promise((resolve, reject) => {
+        image.onload = resolve;
+        image.onerror = () => reject(
+            new Error('No se pudo leer la fotografía del escáner.')
+        );
+    });
+
+    const scale = Math.min(
+        1,
+        MAX_DIMENSION / Math.max(
+            image.naturalWidth,
+            image.naturalHeight
+        )
+    );
+
+    let width = Math.max(1, Math.round(image.naturalWidth * scale));
+    let height = Math.max(1, Math.round(image.naturalHeight * scale));
+
+    for (let attempt = 0; attempt < 10; attempt++) {
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+
+        const context = canvas.getContext('2d', { alpha: false });
+
+        if (!context) {
+            throw new Error('No fue posible preparar la fotografía.');
+        }
+
+        context.fillStyle = '#ffffff';
+        context.fillRect(0, 0, width, height);
+        context.drawImage(image, 0, 0, width, height);
+
+        const quality = Math.max(
+            0.40,
+            0.86 - (attempt % 4) * 0.12
+        );
+
+        const blob = await new Promise(resolve => {
+            canvas.toBlob(resolve, 'image/jpeg', quality);
+        });
+
+        if (blob && blob.size <= MAX_BYTES) {
+            const dataUrl = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = () => reject(
+                    new Error('No se pudo preparar la fotografía optimizada.')
+                );
+
+                reader.readAsDataURL(blob);
+            });
+
+            return {
+                dataUrl,
+                size: blob.size,
+                width,
+                height
+            };
+        }
+
+        // Reducir resolución progresivamente si todavía pesa demasiado.
+        width = Math.max(700, Math.round(width * 0.82));
+        height = Math.max(700, Math.round(height * 0.82));
+    }
+
+    throw new Error(
+        'No se pudo reducir la fotografía al tamaño permitido. Prueba con otra imagen.'
+    );
+}
+
+
+// ============================================
+// LAPIS - GUARDADO REAL DE BOVEDAS
+// ============================================
+
 const btnSaveRecord = document.getElementById('btnSaveRecord');
 
 if (btnSaveRecord) {
+
     btnSaveRecord.addEventListener('click', async () => {
 
         if (btnSaveRecord.disabled) return;
@@ -53,32 +144,39 @@ if (btnSaveRecord) {
 
         const estado = fieldEstado.value;
 
-        const foto = bovedaFileInput.files?.[0];
+        // Recuperar la fotografía de la lápida activa del escáner.
+        const lapidaActiva =
+            lapidasBatch[activeLapidaIndex] || null;
+
+        const imagenLapidaOriginal =
+            lapidaActiva?.dataUrl || currentImageSource;
+
+        const nombreImagenLapida =
+            lapidaActiva?.name || 'lapida';
 
         if (!cementerioId || !pabellon || !galeria || !fila) {
-            showToast('Completa cementerio, pabellón, galería y fila.', 'error');
+            showToast(
+                'Completa cementerio, pabellón, galería y fila.',
+                'error'
+            );
             return;
         }
 
         if (![pabellon, galeria, fila].every(
             value => /^[1-9]\d*$/.test(value)
         )) {
-            showToast('La ubicación debe contener números enteros positivos.', 'error');
+            showToast(
+                'La ubicación debe contener números enteros positivos.',
+                'error'
+            );
             return;
         }
 
-        if (!foto || !bovedaImageSource) {
-            showToast('Selecciona la fotografía de la lápida.', 'error');
-            return;
-        }
-
-        if (!['image/jpeg', 'image/png', 'image/webp'].includes(foto.type)) {
-            showToast('La fotografía debe ser JPG, PNG o WEBP.', 'error');
-            return;
-        }
-
-        if (foto.size > 2.7 * 1024 * 1024) {
-            showToast('La fotografía supera el límite de 2.7 MB.', 'error');
+        if (!imagenLapidaOriginal) {
+            showToast(
+                'Primero carga la fotografía en el escáner.',
+                'error'
+            );
             return;
         }
 
@@ -93,40 +191,63 @@ if (btnSaveRecord) {
             .filter(persona => persona.nombre_completo);
 
         if (estado === 'Libre' && fallecidos.length > 0) {
-            showToast('Una bóveda libre no puede tener fallecidos.', 'error');
+            showToast(
+                'Una bóveda libre no puede tener fallecidos.',
+                'error'
+            );
             return;
         }
 
         if (estado !== 'Libre' && fallecidos.length === 0) {
-            showToast('Registra al menos un fallecido.', 'error');
+            showToast(
+                'Registra al menos un fallecido.',
+                'error'
+            );
             return;
         }
-
-        const payload = {
-            cementerio_id: cementerioId,
-            pabellon: Number(pabellon),
-            galeria: Number(galeria),
-            fila: Number(fila),
-
-            codigo_original: fieldCodigoOriginal.value.trim(),
-            codigo_inventario: fieldSerialManual.value.trim(),
-
-            estado: estado,
-            observaciones: fieldInscripcionCompleta.value.trim(),
-
-            fallecidos: fallecidos,
-
-            photoBase64: bovedaImageSource,
-            photoMimeType: foto.type,
-            photoName: foto.name
-        };
 
         const textoOriginal = btnSaveRecord.textContent;
 
         btnSaveRecord.disabled = true;
-        btnSaveRecord.textContent = 'Guardando...';
+        btnSaveRecord.textContent = 'Optimizando foto...';
 
         try {
+
+            // Comprimir la fotografía del escáner automáticamente.
+            const fotoOptimizada =
+                await optimizarFotoParaRegistro(imagenLapidaOriginal);
+
+            const nombreSeguro = nombreImagenLapida
+                .replace(/\.[^.]+$/, '')
+                .replace(/[^a-zA-Z0-9_-]/g, '_');
+
+            const payload = {
+                cementerio_id: cementerioId,
+                pabellon: Number(pabellon),
+                galeria: Number(galeria),
+                fila: Number(fila),
+
+                codigo_original: fieldCodigoOriginal.value.trim(),
+                codigo_inventario: fieldSerialManual.value.trim(),
+
+                estado: estado,
+                observaciones: fieldInscripcionCompleta.value.trim(),
+
+                fallecidos: fallecidos,
+
+                photoBase64: fotoOptimizada.dataUrl,
+                photoMimeType: 'image/jpeg',
+                photoName: nombreSeguro + '.jpg'
+            };
+
+            console.log('[LAPIS] Fotografía optimizada:', {
+                bytes: fotoOptimizada.size,
+                width: fotoOptimizada.width,
+                height: fotoOptimizada.height
+            });
+
+            btnSaveRecord.textContent = 'Guardando...';
+
             const response = await fetch('/api/record-create', {
                 method: 'POST',
                 credentials: 'same-origin',
@@ -156,15 +277,22 @@ if (btnSaveRecord) {
             console.log('[LAPIS] Fotografía:', result.fotografia);
 
         } catch (error) {
+
             console.error('[LAPIS] Error guardando registro:', error);
             showToast(error.message, 'error');
 
         } finally {
+
             btnSaveRecord.disabled = false;
             btnSaveRecord.textContent = textoOriginal;
+
         }
     });
 }
+
+// ============================================
+// FIN DEL GUARDADO REAL DE BOVEDAS
+// ============================================
 
 
     // ============================================
