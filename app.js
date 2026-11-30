@@ -166,7 +166,11 @@ if (btnSaveRecord) {
     });
 }
 
-    // CARGA REAL DE CEMENTERIOS ACTIVOS
+
+    // ============================================
+    // LAPIS - CARGA DE CEMENTERIOS TRAS AUTENTICAR
+    // ============================================
+
     async function lapisCargarCementerios() {
 
         const selector = document.getElementById('fieldCementerio');
@@ -179,25 +183,11 @@ if (btnSaveRecord) {
         selector.innerHTML =
             '<option value="">Consultando cementerios...</option>';
 
-    
         try {
 
-            // PRIMERO: verificar y renovar la sesión
-            const sessionResponse = await fetch('/api/auth-session', {
-                method: 'GET',
-                credentials: 'same-origin',
-                cache: 'no-store'
-            });
+            // La sesión ya fue validada por auth-ui.js.
+            // No volver a llamar /api/auth-session aquí.
 
-            const session = await sessionResponse.json();
-
-            if (!sessionResponse.ok || !session.authenticated) {
-                throw new Error(
-                    session.error || 'No se pudo validar la sesión.'
-                );
-            }
-
-            // SEGUNDO: consultar los cementerios
             const response = await fetch('/api/vaults', {
                 method: 'GET',
                 credentials: 'same-origin',
@@ -244,7 +234,7 @@ if (btnSaveRecord) {
             });
 
             console.log(
-                '[LAPIS] Cementerios cargados:',
+                '[LAPIS] Cementerios cargados correctamente:',
                 activos
             );
 
@@ -259,16 +249,27 @@ if (btnSaveRecord) {
                 'Error cargando cementerios: ' + error.message,
                 'error'
             );
-
         }
     }
 
-    // EJECUTAR LA CARGA DE CEMENTERIOS
-    lapisCargarCementerios();
+    // ESPERAR CONFIRMACION DE AUTENTICACION
+
+    document.addEventListener(
+        'lapis:authenticated',
+        () => {
+            console.log(
+                '[LAPIS AUTH] Sesión confirmada. Cargando cementerios.'
+            );
+
+            lapisCargarCementerios();
+        },
+        { once: true }
+    );
 
     // ============================================
     // FIN DE LA CORRECCIÓN
     // ============================================
+
 
 
     // Referencias a elementos del DOM
