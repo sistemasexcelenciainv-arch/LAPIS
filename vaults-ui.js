@@ -768,6 +768,525 @@ ${(() => {
             </div>
         `;
     }
+    
+    // ==========================================
+    // LAPIS - GENERADOR PDF DE BOVEDAS
+    // ==========================================
+
+    async function getPhotoAsJpeg(photoId) {
+        const response = await fetch(
+            `/api/vault-photo?id=${encodeURIComponent(photoId)}`,
+            {
+                method: "GET",
+                credentials: "same-origin",
+                cache: "no-store"
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error(
+                "No fue posible recuperar la fotografía desde R2."
+            );
+        }
+
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+
+        try {
+            const img = await new Promise((resolve, reject) => {
+                const image = new Image();
+                image.onload = () => resolve(image);
+                image.onerror = () => reject(
+                    new Error("No se pudo procesar la fotografía.")
+                );
+                image.src = url;
+            });
+
+            const canvas = document.createElement("canvas");
+            canvas.width = img.naturalWidth;
+            canvas.height = img.naturalHeight;
+
+            canvas.getContext("2d").drawImage(img, 0, 0);
+
+            return {
+                data: canvas.toDataURL("image/jpeg", 0.88),
+                width: canvas.width,
+                height: canvas.height
+            };
+
+        } finally {
+            URL.revokeObjectURL(url);
+        }
+    }
+
+
+    async function downloadVaultPdf(vaultId, button) {
+
+        const originalText = button.textContent;
+
+        try {
+
+            if (!window.jspdf || !window.jspdf.jsPDF) {
+                throw new Error(
+                    "La librería jsPDF no está disponible."
+                );
+            }
+
+            // CONSULTAR DATOS ACTUALES
+
+            const vault = (data?.sepulturas || []).find(v =>
+                String(v.id) === String(vaultId)
+            );
+
+            if (!vault) {
+                throw new Error("No se encontró la bóveda.");
+            }
+
+            const people = (data.fallecidos || []).filter(p =>
+                String(p.sepultura_id) === String(vault.id)
+            );
+
+            const photos = (data.fotografias || []).filter(p =>
+                String(p.sepultura_id) === String(vault.id)
+            );
+
+            const lapidaPhoto = photos.find(p =>
+                String(p.tipo_fotografia).toLowerCase() === "lapida"
+            ) || photos[0];
+
+            const generalPhoto = photos.find(p =>
+                ["boveda", "general"].includes(
+                    String(p.tipo_fotografia).toLowerCase()
+                )
+            );
+
+            button.disabled = true;
+            button.textContent = "Generando PDF...";
+
+            // RECUPERAR FOTOGRAFIAS PRIVADAS
+
+            let lapidaImage = null;
+            let generalImage = null;
+
+            if (lapidaPhoto) {
+                lapidaImage = await getPhotoAsJpeg(
+                    lapidaPhoto.id
+                );
+            }
+
+            if (generalPhoto) {
+                generalImage = await getPhotoAsJpeg(
+                    generalPhoto.id
+                );
+            }
+
+            // CREAR DOCUMENTO
+
+            const { jsPDF } = window.jspdf;
+
+            const pdf = new jsPDF({
+                orientation: "portrait",
+                unit: "mm",
+                format: "a4"
+            });
+
+            const pageW = 210;
+            const pageH = 297;
+            const margin = 15;
+            const contentW = pageW - margin * 2;
+
+            const serial = vault.serial || `SEP-${vault.id}`;
+
+            const location =
+                `Pabellón ${vault.pabellon} · ` +
+                `Galería ${vault.galeria} · ` +
+                `Fila ${vault.fila}`;
+
+            const safeName = String(serial).replace(
+                /[^a-zA-Z0-9_-]/g,
+                "_"
+            );
+
+            // ENCABEZADO
+
+            function header(title) {
+
+                pdf.setFillColor(15, 23, 42);
+                pdf.rect(0, 0, pageW, 27, "F");
+
+                pdf.setTextColor(255, 255, 255);
+                pdf.setFont("helvetica", "bold");
+                pdf.setFontSize(14);
+
+                pdf.text(title, margin, 12);
+
+                pdf.setFontSize(9);
+                pdf.setFont("helvetica", "normal");
+
+                pdf.text(serial, margin, 20);
+            }
+
+            // PIE DE PAGINA
+
+            function footer() {
+
+                pdf.setDrawColor(220, 226, 235);
+                pdf.line(
+                    margin,
+                    285,
+                    pageW - margin,
+                    285
+                );
+
+                pdf.setFont("helvetica", "normal");
+                pdf.setFontSize(8);
+                pdf.setTextColor(100, 116, 139);
+
+                pdf.text(
+                    "LAPIS - Sistema de inventario funerario",
+                    margin,
+                    291
+                );
+            }
+
+            // AJUSTAR FOTOGRAFIA
+
+            function addImage(image, y, maxHeight) {
+
+                if (!image) return;
+
+                const ratio = Math.min(
+                    contentW / image.width,
+                    maxHeight / image.height
+                );
+
+                const width = image.width * ratio;
+                const height = image.height * ratio;
+
+                pdf.addImage(
+                    image.data,
+                    "JPEG",
+                    (pageW - width) / 2,
+                    y,
+                    width,
+                    height
+                );
+            }
+
+            // TEXTO CON SALTO AUTOMATICO
+
+            function addParagraph(text, x, y, options = {}) {
+
+                const fontSize = options.fontSize || 9;
+                const maxWidth = options.maxWidth || contentW;
+
+                pdf.setFontSize(fontSize);
+
+                const lines = pdf.splitTextToSize(
+                    String(text || ""),
+                    maxWidth
+                );
+
+                pdf.text(lines, x, y);
+
+                return y + lines.length * (fontSize * 0.45) + 3;
+            }
+
+            // ======================================
+            // PAGINA 1 - IDENTIFICACION Y LAPIDA
+            // ======================================
+
+            header("FICHA INDIVIDUAL DE BOVEDA");
+
+            let y = 38;
+
+            pdf.setTextColor(30, 41, 59);
+
+            pdf.setFont("helvetica", "bold");
+            pdf.setFontSize(10);
+            pdf.text("UBICACION FISICA", margin, y);
+
+            y += 7;
+
+            pdf.setFont("helvetica", "normal");
+            pdf.setFontSize(10);
+
+            y = addParagraph(location, margin, y);
+
+            pdf.setFont("helvetica", "bold");
+            pdf.text("Estado:", margin, y);
+
+            pdf.setFont("helvetica", "normal");
+            pdf.text(
+                String(vault.estado || "No registrado"),
+                margin + 18,
+                y
+            );
+
+            y += 8;
+
+            pdf.setFont("helvetica", "bold");
+            pdf.text("Codigo original:", margin, y);
+
+            pdf.setFont("helvetica", "normal");
+
+            y = addParagraph(
+                vault.codigo_original || "No registrado",
+                margin + 31,
+                y
+            );
+
+            pdf.setFont("helvetica", "bold");
+            pdf.text("Codigo de inventario:", margin, y);
+
+            pdf.setFont("helvetica", "normal");
+
+            y = addParagraph(
+                vault.codigo_inventario || "Sin codigo",
+                margin + 43,
+                y
+            );
+
+            y += 5;
+
+            pdf.setFont("helvetica", "bold");
+            pdf.setFontSize(11);
+
+            pdf.text(
+                "FOTOGRAFIA DE LA LAPIDA",
+                margin,
+                y
+            );
+
+            y += 6;
+
+            pdf.setDrawColor(203, 213, 225);
+            pdf.setFillColor(248, 250, 252);
+
+            pdf.roundedRect(
+                margin,
+                y,
+                contentW,
+                125,
+                3,
+                3,
+                "FD"
+            );
+
+            if (lapidaImage) {
+
+                addImage(
+                    lapidaImage,
+                    y + 4,
+                    117
+                );
+
+            } else {
+
+                pdf.setFont("helvetica", "italic");
+                pdf.setFontSize(10);
+                pdf.setTextColor(100, 116, 139);
+
+                pdf.text(
+                    "No hay fotografia de lapida registrada.",
+                    pageW / 2,
+                    y + 63,
+                    { align: "center" }
+                );
+            }
+
+            // ======================================
+            // PAGINA 2 - FALLECIDOS Y OBSERVACIONES
+            // ======================================
+
+            pdf.addPage();
+
+            header("DATOS ASOCIADOS A LA BOVEDA");
+
+            y = 39;
+
+            pdf.setTextColor(30, 41, 59);
+            pdf.setFont("helvetica", "bold");
+            pdf.setFontSize(11);
+
+            pdf.text(
+                `FALLECIDOS REGISTRADOS: ${people.length}`,
+                margin,
+                y
+            );
+
+            y += 10;
+
+            if (!people.length) {
+
+                pdf.setFont("helvetica", "normal");
+                pdf.setFontSize(10);
+
+                y = addParagraph(
+                    "No hay fallecidos asociados a esta boveda.",
+                    margin,
+                    y
+                );
+            }
+
+            for (let i = 0; i < people.length; i++) {
+
+                const person = people[i];
+
+                const details = [
+                    `Nacimiento: ${person.fecha_nacimiento || "No registrado"}`,
+                    `Fallecimiento: ${person.fecha_fallecimiento || "No registrado"}`,
+                    `Edad inscrita: ${person.edad_inscrita || "No registrada"}`
+                ];
+
+                if (y > 260) {
+
+                    pdf.addPage();
+                    header("DATOS DE FALLECIDOS");
+                    y = 39;
+                }
+
+                pdf.setTextColor(6, 95, 70);
+                pdf.setFont("helvetica", "bold");
+                pdf.setFontSize(10);
+
+                y = addParagraph(
+                    `${i + 1}. ${person.nombre_completo}`,
+                    margin,
+                    y
+                );
+
+                pdf.setTextColor(51, 65, 85);
+                pdf.setFont("helvetica", "normal");
+
+                for (const detail of details) {
+
+                    y = addParagraph(
+                        detail,
+                        margin + 3,
+                        y,
+                        { fontSize: 9 }
+                    );
+                }
+
+                if (person.dedicatoria) {
+
+                    y = addParagraph(
+                        `Dedicatoria: ${person.dedicatoria}`,
+                        margin + 3,
+                        y,
+                        { fontSize: 9 }
+                    );
+                }
+
+                y += 4;
+            }
+
+            // OBSERVACIONES
+
+            if (vault.observaciones) {
+
+                if (y > 260) {
+                    pdf.addPage();
+                    header("OBSERVACIONES");
+                    y = 39;
+                }
+
+                pdf.setTextColor(30, 41, 59);
+                pdf.setFont("helvetica", "bold");
+                pdf.setFontSize(10);
+
+                pdf.text(
+                    "OBSERVACIONES",
+                    margin,
+                    y
+                );
+
+                y += 7;
+
+                pdf.setFont("helvetica", "normal");
+
+                y = addParagraph(
+                    vault.observaciones,
+                    margin,
+                    y,
+                    { fontSize: 9 }
+                );
+            }
+
+            // FOTOGRAFIA GENERAL OPCIONAL
+
+            if (generalImage) {
+
+                if (y > 155) {
+                    pdf.addPage();
+                    header("REGISTRO FOTOGRAFICO");
+                    y = 40;
+                }
+
+                pdf.setTextColor(30, 41, 59);
+                pdf.setFont("helvetica", "bold");
+                pdf.setFontSize(10);
+
+                pdf.text(
+                    "FOTOGRAFIA GENERAL DE LA BOVEDA",
+                    margin,
+                    y
+                );
+
+                addImage(
+                    generalImage,
+                    y + 7,
+                    95
+                );
+            }
+
+            // NUMERACION DE PAGINAS
+
+            const totalPages = pdf.internal.getNumberOfPages();
+
+            for (let page = 1; page <= totalPages; page++) {
+
+                pdf.setPage(page);
+
+                footer();
+
+                pdf.setFontSize(8);
+                pdf.setTextColor(100, 116, 139);
+
+                pdf.text(
+                    `Pagina ${page} de ${totalPages}`,
+                    pageW - margin,
+                    291,
+                    { align: "right" }
+                );
+            }
+
+            // DESCARGAR
+
+            pdf.save(`LAPIS_${safeName}.pdf`);
+
+            showMessage(
+                `PDF de ${serial} generado correctamente.`,
+                "success"
+            );
+
+        } catch (error) {
+
+            console.error("[LAPIS PDF]", error);
+
+            showMessage(
+                error.message ||
+                "No fue posible generar el PDF.",
+                "error"
+            );
+
+        } finally {
+
+            button.disabled = false;
+            button.textContent = originalText;
+        }
+    }
 
     function showMessage(message, type) {
         const box = modal.querySelector("#lvMessage");
