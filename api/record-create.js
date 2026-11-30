@@ -714,62 +714,57 @@ let insertedPhotoId = null;
         if (photoError) throw photoError;
         insertedPhotoId = photoSaved.id;
 
+     
         // 14. CONFIRMAR REGISTRO
-       return res.status(201).json({
-    success: true,
-    message: reutilizada
-        ? "Bóveda existente reutilizada y registro actualizado correctamente."
-        : "Nueva bóveda, fallecidos y fotografía guardados correctamente.",
-    reutilizada,
-    sepultura,
-    fallecidos: peopleSaved,
-    fotografia: photoSaved
-});
 
-        // 15. REVERSIÓN SEGURA DE LOS CAMBIOS DE ESTA SOLICITUD
+        return res.status(201).json({
+            success: true,
+            message: "Bóveda, fallecidos y fotografía guardados correctamente.",
+            reutilizada,
+            sepultura,
+            fallecidos: peopleSaved,
+            fotografia: photoSaved
+        });
+
+    } catch (error) {
+
+        console.error("[LAPIS RECORD CREATE]", {
+            message: error?.message,
+            code: error?.code,
+            details: error?.details
+        });
+
+        // REVERSIÓN SEGURA
 
         let rollbackOk = true;
 
         if (db && insertedPhotoId) {
-            const { error } = await db
+            const { error: e } = await db
                 .from("sepultura_fotos")
                 .delete()
                 .eq("id", insertedPhotoId);
 
-            if (error) {
-                rollbackOk = false;
-                console.error("[LAPIS ROLLBACK FOTO]", error.message);
-            }
+            if (e) rollbackOk = false;
         }
 
         if (db && insertedFallecidoIds.length > 0) {
-            const { error } = await db
+            const { error: e } = await db
                 .from("fallecidos")
                 .delete()
                 .in("id", insertedFallecidoIds);
 
-            if (error) {
-                rollbackOk = false;
-                console.error("[LAPIS ROLLBACK FALLECIDOS]", error.message);
-            }
+            if (e) rollbackOk = false;
         }
 
-        // Solo eliminar la bóveda cuando fue creada
-        // por esta solicitud y sus cambios se revirtieron.
         if (db && createdSepultura && sepulturaId && rollbackOk) {
-            const { error } = await db
+            const { error: e } = await db
                 .from("sepulturas")
                 .delete()
                 .eq("id", sepulturaId);
 
-            if (error) {
-                rollbackOk = false;
-                console.error("[LAPIS ROLLBACK BOVEDA]", error.message);
-            }
+            if (e) rollbackOk = false;
         }
 
-        // El objeto R2 solo se elimina si la reversión
-        // de los registros de Supabase fue correcta.
         if (archivoR2 && rollbackOk) {
             try {
                 await deletePrivateObject(archivoR2);
@@ -780,7 +775,6 @@ let insertedPhotoId = null;
                 );
             }
         }
-
 
         return res.status(500).json({
             success: false,
