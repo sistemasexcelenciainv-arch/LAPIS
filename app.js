@@ -2334,6 +2334,6 @@ if (btnSaveRecord) {
         bovedaUploadLabel.textContent = 'Subir Foto Bóveda';
 
         setEngine(activeEngine);
-        showToast('Área de trabajo y ficha limpias.', 'info');
+         showToast('Área de trabajo y ficha limpias.', 'info');
     });
 });
