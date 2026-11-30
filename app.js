@@ -104,9 +104,13 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    // EJECUTAR LA CARGA DE CEMENTERIOS
+    lapisCargarCementerios();
+
     // ============================================
     // FIN DE LA CORRECCIÓN
     // ============================================
+
 
     // Referencias a elementos del DOM
     const dropZone = document.getElementById('dropZone');
