@@ -210,6 +210,17 @@ module.exports = async function handler(req, res) {
             },
 
             {
+    name: "fallecidos_nn",
+
+    execute: () =>
+        admin
+            .from("fallecidos")
+            .select("id", { count: "exact" })
+            .eq("nombre_completo", "N.N.")
+            .limit(1)
+            },
+
+            {
                 name: "fotografias",
 
                 execute: () =>
