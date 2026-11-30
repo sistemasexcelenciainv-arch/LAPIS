@@ -22,6 +22,147 @@ document.addEventListener('DOMContentLoaded', () => {
             button.style.display = 'none';
             document.body.appendChild(button);
         }
+        
+// ============================================
+// LAPIS - GUARDADO REAL DE BOVEDAS
+// ============================================
+
+const btnSaveRecord = document.getElementById('btnSaveRecord');
+
+if (btnSaveRecord) {
+    btnSaveRecord.addEventListener('click', async () => {
+
+        if (btnSaveRecord.disabled) return;
+
+        saveCurrentPersonFromInputs();
+
+        const cementerioId =
+            document.getElementById('fieldCementerio').value;
+
+        const pabellon =
+            document.getElementById('fieldPabellon').value.trim();
+
+        const galeria =
+            document.getElementById('fieldGaleria').value.trim();
+
+        const fila =
+            document.getElementById('fieldFila').value.trim();
+
+        const estado = fieldEstado.value;
+
+        const foto = bovedaFileInput.files?.[0];
+
+        if (!cementerioId || !pabellon || !galeria || !fila) {
+            showToast('Completa cementerio, pabellón, galería y fila.', 'error');
+            return;
+        }
+
+        if (![pabellon, galeria, fila].every(
+            value => /^[1-9]\d*$/.test(value)
+        )) {
+            showToast('La ubicación debe contener números enteros positivos.', 'error');
+            return;
+        }
+
+        if (!foto || !bovedaImageSource) {
+            showToast('Selecciona la fotografía de la lápida.', 'error');
+            return;
+        }
+
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(foto.type)) {
+            showToast('La fotografía debe ser JPG, PNG o WEBP.', 'error');
+            return;
+        }
+
+        if (foto.size > 2.7 * 1024 * 1024) {
+            showToast('La fotografía supera el límite de 2.7 MB.', 'error');
+            return;
+        }
+
+        const fallecidos = peopleRecords
+            .map(persona => ({
+                nombre_completo: persona.nombre.trim(),
+                fecha_nacimiento: persona.nacimiento,
+                fecha_fallecimiento: persona.fallecimiento,
+                edad_inscrita: persona.edad,
+                dedicatoria: persona.dedicatoria
+            }))
+            .filter(persona => persona.nombre_completo);
+
+        if (estado === 'Libre' && fallecidos.length > 0) {
+            showToast('Una bóveda libre no puede tener fallecidos.', 'error');
+            return;
+        }
+
+        if (estado !== 'Libre' && fallecidos.length === 0) {
+            showToast('Registra al menos un fallecido.', 'error');
+            return;
+        }
+
+        const payload = {
+            cementerio_id: cementerioId,
+            pabellon: Number(pabellon),
+            galeria: Number(galeria),
+            fila: Number(fila),
+
+            codigo_original: fieldCodigoOriginal.value.trim(),
+            codigo_inventario: fieldSerialManual.value.trim(),
+
+            estado: estado,
+            observaciones: fieldInscripcionCompleta.value.trim(),
+
+            fallecidos: fallecidos,
+
+            photoBase64: bovedaImageSource,
+            photoMimeType: foto.type,
+            photoName: foto.name
+        };
+
+        const textoOriginal = btnSaveRecord.textContent;
+
+        btnSaveRecord.disabled = true;
+        btnSaveRecord.textContent = 'Guardando...';
+
+        try {
+            const response = await fetch('/api/record-create', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(payload)
+            });
+
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(
+                    result.error || 'No fue posible guardar el registro.'
+                );
+            }
+
+            console.log('[LAPIS] Registro confirmado:', result);
+
+            showToast(
+                `Registro guardado. Serial: ${result.sepultura.serial}`,
+                'success'
+            );
+
+            console.log('[LAPIS] Bóveda:', result.sepultura);
+            console.log('[LAPIS] Fallecidos:', result.fallecidos);
+            console.log('[LAPIS] Fotografía:', result.fotografia);
+
+        } catch (error) {
+            console.error('[LAPIS] Error guardando registro:', error);
+            showToast(error.message, 'error');
+
+        } finally {
+            btnSaveRecord.disabled = false;
+            btnSaveRecord.textContent = textoOriginal;
+        }
+    });
+}
+
     });
 
     // CARGA REAL DE CEMENTERIOS ACTIVOS
