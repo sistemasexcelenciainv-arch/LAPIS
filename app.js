@@ -30,7 +30,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnSaveRecord = document.getElementById('btnSaveRecord');
 
     if (btnSaveRecord) {
-        btnSaveRecord.addEventListener('click', async () => {
+     async () => {
 
             if (btnSaveRecord.disabled) return;
 
