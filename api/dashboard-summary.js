@@ -341,6 +341,8 @@ module.exports = async function handler(req, res) {
 
                 fallecidos: counts.fallecidos,
 
+                fallecidos_nn: counts.fallecidos_nn,
+
                 fotografias: counts.fotografias
 
             }
