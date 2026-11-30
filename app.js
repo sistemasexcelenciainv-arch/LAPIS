@@ -166,8 +166,6 @@ if (btnSaveRecord) {
     });
 }
 
-    });
-
     // CARGA REAL DE CEMENTERIOS ACTIVOS
     async function lapisCargarCementerios() {
 
