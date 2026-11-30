@@ -424,15 +424,31 @@
             });
 
         // Delegación de eventos para los botones de edición.
-        modal.addEventListener("click", e => {
-            const button = e.target.closest("[data-lv-edit]");
-            if (!button) return;
+       
+modal.addEventListener("click", async e => {
 
-            openEditor(
-                button.dataset.lvEdit,
-                button.dataset.lvId
-            );
-        });
+    // DESCARGAR PDF DE LA BÓVEDA
+    const pdfButton = e.target.closest("[data-lv-pdf]");
+
+    if (pdfButton) {
+        await downloadVaultPdf(
+            pdfButton.dataset.lvPdf,
+            pdfButton
+        );
+        return;
+    }
+
+    // EDITAR DATOS DE LA BÓVEDA O FALLECIDO
+    const editButton = e.target.closest("[data-lv-edit]");
+
+    if (!editButton) return;
+
+    openEditor(
+        editButton.dataset.lvEdit,
+        editButton.dataset.lvId
+    );
+});
+
 
         modal.addEventListener("submit", async e => {
             const form = e.target.closest("#lvEditForm");
