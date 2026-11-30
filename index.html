@@ -364,48 +364,53 @@
             </section>
         </main>
 
-        <!-- SECCIÓN INFERIOR: FICHA INDIVIDUAL / RELLENO AUTOMÁTICO DE DATOS PARA EXCEL -->
-        <section id="excelFormSection" class="mt-6 bg-[#f7f9f5]/95 backdrop-blur-md rounded-3xl shadow-soft border border-emerald-900/10 ring-1 ring-slate-200/70 p-5 sm:p-7">
-            <div class="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-200/70">
-                <div>
-                    <span id="fichaSubtitleLabel" class="block text-[11px] font-extrabold uppercase tracking-widest text-emerald-800/75">FICHA INDIVIDUAL</span>
-                    <h2 class="text-xl sm:text-2xl font-bold text-slate-900 mt-0.5">Datos para Excel</h2>
-                </div>
+       
+<!-- SECCIÓN INFERIOR: FICHA INDIVIDUAL -->
+<section id="excelFormSection" class="mt-6 bg-[#f7f9f5]/95 backdrop-blur-md rounded-3xl shadow-soft border border-emerald-900/10 ring-1 ring-slate-200/70 p-5 sm:p-7">
 
-                <div class="flex flex-wrap items-center gap-2.5">
-                    <span id="fichaStatusBadge" class="inline-flex items-center px-3.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-200/80">
-                        Pendiente
-                    </span>
+    <div class="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-200/70">
 
-                    <button id="btnAutoFillFromText" type="button" class="inline-flex items-center gap-1.5 text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white px-3.5 py-2 rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
-                        </svg>
-                        <span>Rellenar desde Texto</span>
-                    </button>
+        <div>
+            <span id="fichaSubtitleLabel"
+                class="block text-[11px] font-extrabold uppercase tracking-widest text-emerald-800/75">
+                FICHA INDIVIDUAL
+            </span>
 
-                    <button id="btnCopyExcelRow" type="button" class="inline-flex items-center gap-1.5 text-xs font-bold bg-white hover:bg-slate-100 text-slate-800 border border-slate-300/80 px-3.5 py-2 rounded-xl transition-all active:scale-95 cursor-pointer">
-                        <svg class="w-3.5 h-3.5 text-emerald-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
-                        </svg>
-                        <span>Copiar Fila Excel</span>
-                    </button>
+            <h2 class="text-xl sm:text-2xl font-bold text-slate-900 mt-0.5">
+                Registro de lápida
+            </h2>
+        </div>
 
-                    <button id="btnExportCsv" type="button" class="inline-flex items-center gap-1.5 text-xs font-bold bg-white hover:bg-slate-100 text-slate-800 border border-slate-300/80 px-3.5 py-2 rounded-xl transition-all active:scale-95 cursor-pointer">
-                        <svg class="w-3.5 h-3.5 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
-                        </svg>
-                        <span>Descargar .CSV</span>
-                    </button>
+        <div class="flex flex-wrap items-center gap-2.5">
 
-                    <button id="btnExportPdf" type="button" class="inline-flex items-center gap-1.5 text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-2 rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
-                        </svg>
-                        <span>PDF Individual (2 Hojas)</span>
-                    </button>
-                </div>
-            </div>
+            <span id="fichaStatusBadge"
+                class="inline-flex items-center px-3.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-200/80">
+                Pendiente
+            </span>
+
+            <button id="btnAutoFillFromText"
+                type="button"
+                class="inline-flex items-center gap-1.5 text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white px-3.5 py-2 rounded-xl cursor-pointer">
+                ⚡ Rellenar desde Texto
+            </button>
+
+            <button id="btnExportPdf"
+                type="button"
+                class="inline-flex items-center gap-1.5 text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-2 rounded-xl cursor-pointer">
+                PDF Individual (2 Hojas)
+            </button>
+
+            <button id="btnSaveRecord"
+                type="button"
+                class="inline-flex items-center gap-1.5 text-xs font-bold bg-blue-700 hover:bg-blue-800 text-white px-4 py-2 rounded-xl cursor-pointer">
+                Guardar datos
+            </button>
+
+        </div>
+    </div>
+
+    <!-- Campos Principales del Formulario -->
+
 
             <!-- Campos Principales del Formulario -->
             
