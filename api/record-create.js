@@ -645,10 +645,6 @@ let insertedPhotoId = null;
             insertedFallecidoIds = peopleSaved.map(persona => persona.id);
         }
 
-
-        // 11. REGISTRAR FALLECIDOS
-        let peopleSaved = [];
-
         // 12. SUBIR FOTOGRAFÍA A CLOUDFLARE R2
         const safeName = cleanFileName(photo.name);
 
