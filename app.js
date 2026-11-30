@@ -12,6 +12,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // ============================================
 
    
+   
     // Compatibilidad con botones antiguos de Excel.
     ['btnCopyExcelRow', 'btnExportCsv'].forEach(id => {
         if (!document.getElementById(id)) {
@@ -21,7 +22,10 @@ document.addEventListener('DOMContentLoaded', () => {
             button.hidden = true;
             button.style.display = 'none';
             document.body.appendChild(button);
+        }
     });
+
+
         
     // ============================================
     // LAPIS - EVENTO DEFINITIVO DE GUARDADO
