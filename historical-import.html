@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LAPIS · Importación histórica</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fb;color:#14213d;font:15px system-ui,Arial;padding:28px}
+main{max-width:850px;margin:auto;background:#fff;border:1px solid #dbe4f0;border-radius:18px;padding:26px}
+h1{margin:0 0 8px}p{color:#64748b;line-height:1.55}.field{display:block;margin:18px 0;font-weight:650}
+input{display:block;margin-top:8px;padding:12px;border:1px solid #cbd5e1;border-radius:10px;width:100%;background:#fff}
+button{background:#1749c7;color:#fff;border:0;padding:13px 20px;border-radius:10px;font-weight:700;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}.progress{height:10px;background:#e2e8f0;border-radius:9px;overflow:hidden;margin:16px 0}.bar{height:100%;width:0;background:#16a34a}
+#log{white-space:pre-wrap;background:#0f172a;color:#dbeafe;padding:16px;border-radius:12px;min-height:100px;max-height:360px;overflow:auto;font:13px ui-monospace,monospace}
+.warn{background:#fff7ed;border:1px solid #fed7aa;padding:12px;border-radius:10px;color:#9a3412}
+</style></head>
+<body><main>
+<h1>Importación histórica LAPIS</h1>
+<p>Herramienta temporal para cargar los 32 fallecidos y 27 fotografías en las 27 bóvedas existentes. Requiere iniciar sesión previamente en LAPIS en la misma dirección web.</p>
+<div class="warn"><b>Protección:</b> no crea ni renumera bóvedas. Solo acepta seriales BOV-000001 a BOV-000027 de P29/G03/F01. No reemplaza fotografías existentes.</div>
+<label class="field">1. Selecciona <code>manifest_orden_excel.json</code><input id="manifest" type="file" accept=".json,application/json"></label>
+<label class="field">2. Selecciona las 27 fotografías JPG extraídas del paquete<input id="photos" type="file" accept=".jpg,.jpeg,image/jpeg" multiple></label>
+<button id="start">Iniciar importación</button>
+<div class="progress"><div class="bar" id="bar"></div></div>
+<p id="status">Esperando archivos.</p><pre id="log"></pre>
+</main>
+<script src="/historical-import.js"></script>
+</body></html>
