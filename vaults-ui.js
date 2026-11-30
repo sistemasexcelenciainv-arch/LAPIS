@@ -161,6 +161,44 @@
                 color:#475569;
                 font-size:12px;
             }
+            
+.lv-photo-preview {
+    display: block;
+    width: 100%;
+    max-height: 230px;
+    object-fit: contain;
+    margin-top: 13px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #f8fafc;
+    cursor: zoom-in;
+}
+
+.lv-photo-empty {
+    margin-top: 12px;
+    padding: 18px;
+    border: 1px dashed #cbd5e1;
+    border-radius: 10px;
+    color: #64748b;
+    font-size: 12px;
+    text-align: center;
+}
+
+.lv-pdf-btn {
+    border: 1px solid #bfdbfe;
+    background: #eff6ff;
+    color: #1d4ed8;
+    border-radius: 9px;
+    padding: 9px 12px;
+    font-weight: 750;
+    cursor: pointer;
+}
+
+.lv-photo-link {
+    display: block;
+    cursor: zoom-in;
+}
+
             .lv-details {
                 margin-top:14px;
                 padding-top:12px;
