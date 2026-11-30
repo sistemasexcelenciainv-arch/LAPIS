@@ -125,11 +125,16 @@
         }
 
         if (!response.ok || !result.success) {
-          throw new Error(
-            vault.serial + ": " +
-            (result.error || "Error desconocido del servidor.")
-          );
-        }
+  const detalle = result.detail
+    ? " | DETALLE: " + result.detail
+    : "";
+
+  throw new Error(
+    vault.serial + ": " +
+    (result.error || "Error desconocido del servidor.") +
+    detalle
+  );
+}
 
         processed.push(result);
         completed++;
