@@ -723,67 +723,50 @@ let insertedPhotoId = null;
     fotografia: photoSaved
 });
 
-        // 15. REVERSIÓN EXPLÍCITA DE LA BASE DE DATOS
+        // 15. REVERSIÓN SEGURA DE LOS CAMBIOS DE ESTA SOLICITUD
+
         let rollbackOk = true;
 
-        if (sepulturaId && db) {
-            const cleanupTables = [
-                "sepultura_fotos",
-                "fallecidos"
-            ];
+        if (db && insertedPhotoId) {
+            const { error } = await db
+                .from("sepultura_fotos")
+                .delete()
+                .eq("id", insertedPhotoId);
 
-            for (const table of cleanupTables) {
-                try {
-                    const { error: cleanupError } = await db
-                        .from(table)
-                        .delete()
-                        .eq("sepultura_id", sepulturaId);
-
-                    if (cleanupError) {
-                        rollbackOk = false;
-
-                        console.error(
-                            `[LAPIS ROLLBACK ${table}]`,
-                            cleanupError.message
-                        );
-                    }
-                } catch (cleanupError) {
-                    rollbackOk = false;
-
-                    console.error(
-                        `[LAPIS ROLLBACK ${table}]`,
-                        cleanupError.message
-                    );
-                }
-            }
-
-            if (rollbackOk) {
-                try {
-                    const { error: rollbackError } = await db
-                        .from("sepulturas")
-                        .delete()
-                        .eq("id", sepulturaId);
-
-                    if (rollbackError) {
-                        rollbackOk = false;
-
-                        console.error(
-                            "[LAPIS ROLLBACK SEPULTURA]",
-                            rollbackError.message
-                        );
-                    }
-                } catch (rollbackError) {
-                    rollbackOk = false;
-
-                    console.error(
-                        "[LAPIS ROLLBACK SEPULTURA]",
-                        rollbackError.message
-                    );
-                }
+            if (error) {
+                rollbackOk = false;
+                console.error("[LAPIS ROLLBACK FOTO]", error.message);
             }
         }
 
-        // 16. ELIMINAR OBJETO R2 SOLO SI LA REVERSIÓN DB FUE SEGURA
+        if (db && insertedFallecidoIds.length > 0) {
+            const { error } = await db
+                .from("fallecidos")
+                .delete()
+                .in("id", insertedFallecidoIds);
+
+            if (error) {
+                rollbackOk = false;
+                console.error("[LAPIS ROLLBACK FALLECIDOS]", error.message);
+            }
+        }
+
+        // Solo eliminar la bóveda cuando fue creada
+        // por esta solicitud y sus cambios se revirtieron.
+        if (db && createdSepultura && sepulturaId && rollbackOk) {
+            const { error } = await db
+                .from("sepulturas")
+                .delete()
+                .eq("id", sepulturaId);
+
+            if (error) {
+                rollbackOk = false;
+                console.error("[LAPIS ROLLBACK BOVEDA]", error.message);
+            }
+        }
+
+        // El objeto R2 solo se elimina si la reversión
+        // de los registros de Supabase fue correcta.
         if (archivoR2 && rollbackOk) {
             try {
                 await deletePrivateObject(archivoR2);
@@ -794,6 +777,7 @@ let insertedPhotoId = null;
                 );
             }
         }
+
 
         return res.status(500).json({
             success: false,
