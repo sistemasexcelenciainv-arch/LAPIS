@@ -11,8 +11,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // LAPIS - CORRECCIÓN DE FICHA Y CEMENTERIOS
     // ============================================
 
-    // Compatibilidad: evitar errores si los botones
-    // antiguos de Excel ya fueron retirados del HTML.
+   
+    // Compatibilidad con botones antiguos de Excel.
     ['btnCopyExcelRow', 'btnExportCsv'].forEach(id => {
         if (!document.getElementById(id)) {
             const button = document.createElement('button');
@@ -22,6 +22,9 @@ document.addEventListener('DOMContentLoaded', () => {
             button.style.display = 'none';
             document.body.appendChild(button);
         }
+    });
+
+    // La carga de cementerios continúa debajo.
         
 // ============================================
 // LAPIS - GUARDADO REAL DE BOVEDAS
