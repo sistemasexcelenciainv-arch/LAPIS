@@ -395,14 +395,74 @@
 
         document.body.appendChild(dashboard);
 
-        dashboard.querySelector("#lapisOpenVaults")
+       
+// ============================================
+// LAPIS - CONEXIÓN DE LOS MÓDULOS
+// ============================================
+
+// BOTÓN: CONSULTA DE BÓVEDAS
+dashboard.querySelector("#lapisOpenVaults")
     .addEventListener("click", () => {
+
         if (window.LAPISVaults) {
             window.LAPISVaults.open();
         } else {
             alert("No se pudo cargar el módulo de consulta.");
         }
+
     });
+
+
+// BOTÓN: ESCÁNER OCR
+dashboard.querySelector("#lapisOpenScanner")
+    .addEventListener("click", () => {
+
+        try {
+
+            // Ocultar el panel principal
+            dashboard.style.display = "none";
+
+            // Mostrar botón para regresar
+            backButton.style.display = "block";
+
+            // Localizar el contenedor original del escáner
+            const scanner = document.querySelector(
+                "body > div.max-w-6xl"
+            );
+
+            if (!scanner) {
+                dashboard.style.display = "block";
+                backButton.style.display = "none";
+
+                alert("No se encontró el módulo del escáner.");
+                return;
+            }
+
+            // Asegurar que el módulo esté visible
+            scanner.style.display = "flex";
+
+            // Abrir el escáner
+            scanner.scrollIntoView({
+                behavior: "smooth",
+                block: "start"
+            });
+
+        } catch (error) {
+
+            console.error(
+                "[LAPIS] Error abriendo el escáner:",
+                error
+            );
+
+            dashboard.style.display = "block";
+            backButton.style.display = "none";
+
+            alert("No fue posible abrir el escáner OCR.");
+
+        }
+
+    });
+
 
         backButton = document.createElement("button");
         backButton.id = "lapisBackDashboard";
