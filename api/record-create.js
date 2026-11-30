@@ -421,9 +421,14 @@ module.exports = async function handler(req, res) {
     const observaciones =
         cleanText(body.observaciones, 5000) || null;
 
-    let db;
-    let sepulturaId = null;
-    let archivoR2 = null;
+   let db;
+let sepulturaId = null;
+let archivoR2 = null;
+
+let createdSepultura = false;
+let reutilizada = false;
+let insertedFallecidoIds = [];
+let insertedPhotoId = null;
 
     try {
         db = getSupabaseAdmin();
