@@ -635,6 +635,33 @@
                                 · Galería ${esc(v.galeria)}
                                 · Fila ${esc(v.fila)}
                             </div>
+                            
+${(() => {
+    const lapidaPhoto = images.find(photo =>
+        String(photo.tipo_fotografia).toLowerCase() === "lapida"
+    ) || images[0];
+
+    return lapidaPhoto
+        ? `
+            <a class="lv-photo-link"
+                href="/api/vault-photo?id=${encodeURIComponent(lapidaPhoto.id)}"
+                target="_blank"
+                rel="noopener">
+                <img
+                    class="lv-photo-preview"
+                    src="/api/vault-photo?id=${encodeURIComponent(lapidaPhoto.id)}"
+                    alt="Fotografía de la lápida ${esc(v.serial)}"
+                    loading="lazy">
+            </a>
+            <div class="lv-muted">Fotografía de la lápida</div>
+        `
+        : `
+            <div class="lv-photo-empty">
+                No hay fotografía registrada.
+            </div>
+        `;
+})()}
+
 
                             <details class="lv-details">
                                 <summary>
