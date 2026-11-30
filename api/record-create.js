@@ -649,32 +649,6 @@ let insertedPhotoId = null;
         // 11. REGISTRAR FALLECIDOS
         let peopleSaved = [];
 
-        if (fallecidos.length > 0) {
-            const peopleRows = fallecidos.map(persona => ({
-                sepultura_id: sepulturaId,
-                ...persona
-            }));
-
-            const { data, error } = await db
-                .from("fallecidos")
-                .insert(peopleRows)
-                .select(`
-                    id,
-                    sepultura_id,
-                    nombre_completo,
-                    fecha_nacimiento,
-                    fecha_fallecimiento,
-                    edad_inscrita,
-                    dedicatoria,
-                    creado_en,
-                    actualizado_en
-                `);
-
-            if (error) throw error;
-
-            peopleSaved = data || [];
-        }
-
         // 12. SUBIR FOTOGRAFÍA A CLOUDFLARE R2
         const safeName = cleanFileName(photo.name);
 
