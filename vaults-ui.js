@@ -726,14 +726,25 @@ ${(() => {
                                     ? `<p><strong>Observaciones:</strong> ${esc(v.observaciones)}</p>`
                                     : ""}
 
-                                <div class="lv-actions">
-                                    <button type="button"
-                                        class="lv-edit-btn"
-                                        data-lv-edit="sepultura"
-                                        data-lv-id="${esc(v.id)}">
-                                        Editar datos de la bóveda
-                                    </button>
-                                </div>
+                               
+<div class="lv-actions">
+
+    <button type="button"
+        class="lv-pdf-btn"
+        data-lv-pdf="${esc(v.id)}">
+        <i class="fas fa-file-pdf"></i>
+        Descargar PDF
+    </button>
+
+    <button type="button"
+        class="lv-edit-btn"
+        data-lv-edit="sepultura"
+        data-lv-id="${esc(v.id)}">
+        Editar datos de la bóveda
+    </button>
+
+</div>
+
                             </details>
                         </article>
                     `;
