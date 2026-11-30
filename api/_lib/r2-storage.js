@@ -2,6 +2,7 @@
 const {
     S3Client,
     PutObjectCommand,
+    GetObjectCommand,
     DeleteObjectCommand
 } = require("@aws-sdk/client-s3");
 
@@ -60,6 +61,32 @@ async function uploadPrivateObject({ key, body, contentType }) {
     return key;
 }
 
+async function downloadPrivateObject(key) {
+    if (!key) {
+        throw new Error("No se indicó la ruta de la fotografía.");
+    }
+
+    const cfg = getConfig();
+
+    const result = await getClient().send(
+        new GetObjectCommand({
+            Bucket: cfg.bucket,
+            Key: key
+        })
+    );
+
+    const chunks = [];
+
+    for await (const chunk of result.Body) {
+        chunks.push(Buffer.from(chunk));
+    }
+
+    return {
+        body: Buffer.concat(chunks),
+        contentType: result.ContentType || "application/octet-stream"
+    };
+}
+
 async function deletePrivateObject(key) {
     if (!key) return;
 
@@ -73,5 +100,6 @@ async function deletePrivateObject(key) {
 
 module.exports = {
     uploadPrivateObject,
+    downloadPrivateObject,
     deletePrivateObject
 };
