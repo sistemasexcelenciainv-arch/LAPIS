@@ -602,15 +602,18 @@ let insertedPhotoId = null;
             )
         );
 
-        const personasNuevas = fallecidos.filter(persona => {
-            const nombreNormalizado = persona.nombre_completo
-                .normalize("NFD")
-                .replace(/[\u0300-\u036f]/g, "")
-                .trim()
-                .toLowerCase();
+       const personasNuevas = fallecidos.filter(persona => {
+    const nombreNormalizado = persona.nombre_completo
+        .trim()
+        .toLowerCase();
 
-            return !nombresExistentes.has(nombreNormalizado);
-        });
+    if (nombresExistentes.has(nombreNormalizado)) {
+        return false;
+    }
+
+    nombresExistentes.add(nombreNormalizado);
+    return true;
+});
 
         let peopleSaved = [];
 
