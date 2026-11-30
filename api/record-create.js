@@ -709,23 +709,19 @@ let insertedPhotoId = null;
                 .single();
 
         if (photoError) throw photoError;
+        insertedPhotoId = photoSaved.id;
 
         // 14. CONFIRMAR REGISTRO
-        return res.status(201).json({
-            success: true,
-            message: "Bóveda, fallecidos y fotografía guardados correctamente.",
-            sepultura,
-            fallecidos: peopleSaved,
-            fotografia: photoSaved
-        });
-
-    } catch (error) {
-        console.error("[LAPIS RECORD CREATE]", {
-            message: error?.message,
-            code: error?.code,
-            details: error?.details,
-            hint: error?.hint
-        });
+       return res.status(201).json({
+    success: true,
+    message: reutilizada
+        ? "Bóveda existente reutilizada y registro actualizado correctamente."
+        : "Nueva bóveda, fallecidos y fotografía guardados correctamente.",
+    reutilizada,
+    sepultura,
+    fallecidos: peopleSaved,
+    fotografia: photoSaved
+});
 
         // 15. REVERSIÓN EXPLÍCITA DE LA BASE DE DATOS
         let rollbackOk = true;
