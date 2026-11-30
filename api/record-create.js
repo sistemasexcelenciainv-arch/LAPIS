@@ -483,49 +483,165 @@ let insertedPhotoId = null;
             });
         }
 
-        // 10. CREAR BÓVEDA
-        // El serial es generado por el trigger PostgreSQL.
-        const { data: sepultura, error: sepulturaError } =
-            await db
-                .from("sepulturas")
-                .insert({
-                    cementerio_id: cementerioId,
-                    codigo_original: codigoOriginal,
-                    codigo_inventario: codigoInventario,
-                    pabellon,
-                    galeria,
-                    fila,
-                    estado,
-                    observaciones
-                })
-                .select(`
-                    id,
-                    serial,
-                    cementerio_id,
-                    codigo_original,
-                    codigo_inventario,
-                    pabellon,
-                    galeria,
-                    fila,
-                    estado,
-                    observaciones,
-                    creado_en,
-                    actualizado_en
-                `)
-                .single();
+       
+        // 10. BUSCAR O CREAR BOVEDA POR UBICACION
 
-        if (sepulturaError) {
-            if (sepulturaError.code === "23505") {
-                return res.status(409).json({
-                    success: false,
-                    error: "El código original o de inventario ya está asignado a otra bóveda."
-                });
+        const selectSepultura = `
+            id,
+            serial,
+            cementerio_id,
+            codigo_original,
+            codigo_inventario,
+            pabellon,
+            galeria,
+            fila,
+            estado,
+            observaciones,
+            creado_en,
+            actualizado_en
+        `;
+
+        let { data: sepultura, error: searchError } = await db
+            .from("sepulturas")
+            .select(selectSepultura)
+            .eq("cementerio_id", cementerioId)
+            .eq("pabellon", pabellon)
+            .eq("galeria", galeria)
+            .eq("fila", fila)
+            .maybeSingle();
+
+        if (searchError) throw searchError;
+
+        if (sepultura) {
+            // REUTILIZAR LA BOVEDA EXISTENTE.
+            // No sobrescribir sus datos ni su serial.
+            reutilizada = true;
+            sepulturaId = sepultura.id;
+
+            console.log(
+                "[LAPIS] Reutilizando bóveda:",
+                sepultura.serial
+            );
+
+        } else {
+            // CREAR NUEVA BOVEDA.
+            // El serial lo genera PostgreSQL automáticamente.
+
+            const { data: nuevaSepultura, error: insertError } =
+                await db
+                    .from("sepulturas")
+                    .insert({
+                        cementerio_id: cementerioId,
+                        codigo_original: codigoOriginal,
+                        codigo_inventario: codigoInventario,
+                        pabellon,
+                        galeria,
+                        fila,
+                        estado,
+                        observaciones
+                    })
+                    .select(selectSepultura)
+                    .single();
+
+            if (insertError) {
+                // Otra solicitud pudo crear la misma ubicación
+                // mientras esta solicitud estaba ejecutándose.
+
+                if (insertError.code === "23505") {
+                    const { data: existente, error: retryError } =
+                        await db
+                            .from("sepulturas")
+                            .select(selectSepultura)
+                            .eq("cementerio_id", cementerioId)
+                            .eq("pabellon", pabellon)
+                            .eq("galeria", galeria)
+                            .eq("fila", fila)
+                            .maybeSingle();
+
+                    if (retryError) throw retryError;
+
+                    if (!existente) {
+                        return res.status(409).json({
+                            success: false,
+                            error: "El código original o de inventario ya pertenece a otra bóveda."
+                        });
+                    }
+
+                    sepultura = existente;
+                    reutilizada = true;
+                    sepulturaId = existente.id;
+
+                } else {
+                    throw insertError;
+                }
+
+            } else {
+                sepultura = nuevaSepultura;
+                sepulturaId = nuevaSepultura.id;
+                createdSepultura = true;
             }
-
-            throw sepulturaError;
         }
 
-        sepulturaId = sepultura.id;
+        // 11. REGISTRAR SOLAMENTE FALLECIDOS NUEVOS
+
+        const { data: personasExistentes, error: existingPeopleError } =
+            await db
+                .from("fallecidos")
+                .select("id, nombre_completo")
+                .eq("sepultura_id", sepulturaId);
+
+        if (existingPeopleError) throw existingPeopleError;
+
+        const nombresExistentes = new Set(
+            (personasExistentes || []).map(persona =>
+                persona.nombre_completo
+                    .trim()
+                    .normalize("NFD")
+                    .replace(/[\u0300-\u036f]/g, "")
+                    .toLowerCase()
+            )
+        );
+
+        const personasNuevas = fallecidos.filter(persona => {
+            const nombreNormalizado = persona.nombre_completo
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "")
+                .trim()
+                .toLowerCase();
+
+            return !nombresExistentes.has(nombreNormalizado);
+        });
+
+        let peopleSaved = [];
+
+        if (personasNuevas.length > 0) {
+            const peopleRows = personasNuevas.map(persona => ({
+                sepultura_id: sepulturaId,
+                ...persona
+            }));
+
+            const { data, error } = await db
+                .from("fallecidos")
+                .insert(peopleRows)
+                .select(`
+                    id,
+                    sepultura_id,
+                    nombre_completo,
+                    fecha_nacimiento,
+                    fecha_fallecimiento,
+                    edad_inscrita,
+                    dedicatoria,
+                    creado_en,
+                    actualizado_en
+                `);
+
+            if (error) throw error;
+
+            peopleSaved = data || [];
+
+            insertedFallecidoIds = peopleSaved.map(persona => persona.id);
+        }
+
 
         // 11. REGISTRAR FALLECIDOS
         let peopleSaved = [];
