@@ -317,6 +317,11 @@
                         <strong id="statCementerios">—</strong>
                         <span>Cementerios registrados</span>
                     </article>
+                    <article class="lapis-stat">
+    <div class="lapis-stat-icon">⚰️</div>
+    <strong id="statNN">—</strong>
+    <span>N.N. registrados</span>
+</article>
 
                     <article class="lapis-stat">
                         <div class="lapis-stat-icon">🟢</div>
