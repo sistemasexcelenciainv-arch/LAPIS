@@ -263,7 +263,6 @@ if (btnSaveRecord) {
 
             lapisCargarCementerios();
         },
-        { once: true }
     );
 
     // ============================================
