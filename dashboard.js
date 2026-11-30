@@ -548,6 +548,9 @@ dashboard.querySelector("#lapisOpenScanner")
             dashboard.querySelector("#statFallecidos")
                 .textContent = number(data.fallecidos);
 
+            dashboard.querySelector("#statNN")
+    .textContent = number(data.fallecidos_nn);
+
         } catch (error) {
             errorBox.textContent = error.message;
             errorBox.hidden = false;
