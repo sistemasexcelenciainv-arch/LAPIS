@@ -119,9 +119,6 @@ document.addEventListener('DOMContentLoaded', () => {
             );
 
         }
-
-
-        }
     }
 
     // EJECUTAR LA CARGA DE CEMENTERIOS
