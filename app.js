@@ -180,15 +180,26 @@ if (btnSaveRecord) {
             return;
         }
 
-        const fallecidos = peopleRecords
-            .map(persona => ({
-                nombre_completo: persona.nombre.trim(),
-                fecha_nacimiento: persona.nacimiento,
-                fecha_fallecimiento: persona.fallecimiento,
-                edad_inscrita: persona.edad,
-                dedicatoria: persona.dedicatoria
-            }))
-            .filter(persona => persona.nombre_completo);
+        
+const fallecidos = peopleRecords
+    .map(persona => ({
+        nombre_completo: persona.es_nn
+            ? 'N.N.'
+            : persona.nombre.trim(),
+
+        es_nn: persona.es_nn === true,
+
+        identificador_complementario:
+            persona.es_nn === true
+                ? persona.identificador_complementario || null
+                : null,
+
+        fecha_nacimiento: persona.nacimiento,
+        fecha_fallecimiento: persona.fallecimiento,
+        edad_inscrita: persona.edad,
+        dedicatoria: persona.dedicatoria
+    }))
+    .filter(persona => persona.nombre_completo);
 
         if (estado === 'Libre' && fallecidos.length > 0) {
             showToast(
