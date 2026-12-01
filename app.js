@@ -1177,16 +1177,41 @@ function saveCurrentPersonFromInputs() {
         btnRemovePerson.disabled = peopleRecords.length <= 1;
     }
 
-    function loadPersonIntoInputs(index) {
-        activePersonIndex = index;
-        const p = peopleRecords[index] || { nombre: '', nacimiento: '', fallecimiento: '', edad: '', dedicatoria: '' };
-        fieldNombreInscrito.value = p.nombre || '';
-        fieldNacimiento.value = p.nacimiento || '';
-        fieldFallecimiento.value = p.fallecimiento || '';
-        fieldEdadInscrita.value = p.edad || '';
-        fieldDedicatoria.value = p.dedicatoria || '';
-        renderPersonSelector();
-    }
+    
+function loadPersonIntoInputs(index) {
+    activePersonIndex = index;
+
+    const p = peopleRecords[index] || {};
+
+    const esNN = p.es_nn === true;
+
+    fieldTipoIdentificacion.value = esNN ? 'nn' : 'identificado';
+
+    fieldNombreInscrito.value = esNN
+        ? 'N.N.'
+        : (p.nombre || '');
+
+    fieldNombreInscrito.readOnly = esNN;
+
+    fieldTipoIdentificacion.dispatchEvent(
+        new Event('change')
+    );
+
+    fieldTieneIdentificador.value =
+        p.identificador_complementario ? 'si' : 'no';
+
+    fieldIdentificadorComplementario.value =
+        p.identificador_complementario || '';
+
+    fieldNacimiento.value = p.nacimiento || '';
+    fieldFallecimiento.value = p.fallecimiento || '';
+    fieldEdadInscrita.value = p.edad || '';
+    fieldDedicatoria.value = p.dedicatoria || '';
+
+    updateNNFieldsVisibility();
+    renderPersonSelector();
+}
+
 
     function updateFichaStatusBadge(isCompleted, customEstado = null) {
         const currentEstado = customEstado || fieldEstado.value;
