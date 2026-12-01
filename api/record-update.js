@@ -269,17 +269,22 @@ module.exports = async function handler(req, res) {
         // ACTUALIZAR FALLECIDO
         // =====================================
 
+       
         if (body.tipo === "fallecido") {
-            const nombre = cleanText(body.nombre_completo);
+
+            const esNN = body.es_nn === true;
+
+            const nombre = esNN
+                ? "N.N."
+                : cleanText(body.nombre_completo);
+
+            const identificador = esNN
+                ? cleanText(body.identificador_complementario, 150)
+                : "";
 
             if (!nombre || nombre.length > 250) {
                 return res.status(400).json({
                     error: "El nombre completo es obligatorio."
-                    const esNN = body.es_nn === true;
-
-const identificador = esNN
-    ? cleanText(body.identificador_complementario)
-    : "";
                 });
             }
 
@@ -291,12 +296,12 @@ const identificador = esNN
             ];
 
             const changes = {
-    nombre_completo: esNN ? "N.N." : nombre,
-    es_nn: esNN,
-    identificador_complementario:
-        esNN ? identificador || null : null,
-    actualizado_en: new Date().toISOString()
-};
+                nombre_completo: nombre,
+                es_nn: esNN,
+                identificador_complementario:
+                    esNN ? identificador || null : null,
+                actualizado_en: new Date().toISOString()
+            };
 
             for (const field of fields) {
                 const value = cleanText(body[field]);
@@ -318,6 +323,8 @@ const identificador = esNN
                     id,
                     sepultura_id,
                     nombre_completo,
+                    es_nn,
+                    identificador_complementario,
                     fecha_nacimiento,
                     fecha_fallecimiento,
                     edad_inscrita,
@@ -349,6 +356,7 @@ const identificador = esNN
                 registro: data
             });
         }
+
 
         return res.status(400).json({
             error: "Tipo de registro no válido."
