@@ -764,13 +764,23 @@ ${(() => {
                                                 ? `<br>Dedicatoria: ${esc(p.dedicatoria)}`
                                                 : ""}
                                             <div class="lv-actions">
-                                                <button type="button"
-                                                    class="lv-edit-btn"
-                                                    data-lv-edit="fallecido"
-                                                    data-lv-id="${esc(p.id)}">
-                                                    Editar datos del fallecido
-                                                </button>
-                                            </div>
+
+    <button type="button"
+        class="lv-edit-btn"
+        data-lv-edit="fallecido"
+        data-lv-id="${esc(p.id)}">
+        Editar datos del fallecido
+    </button>
+
+    ${currentUserRole === "administrador" ? `
+        <button type="button"
+            class="lv-delete-btn"
+            data-lv-delete="${esc(p.id)}">
+            🗑 Eliminar fallecido
+        </button>
+    ` : ""}
+
+</div>
                                         </div>
                                         <hr>
                                     `).join("")
