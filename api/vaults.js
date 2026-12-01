@@ -96,17 +96,19 @@ module.exports = async function handler(req, res) {
         if (ids.length) {
             const [peopleResult, photosResult] = await Promise.all([
                 db.from("fallecidos")
-                    .select(`
-                        id,
-                        sepultura_id,
-                        nombre_completo,
-                        fecha_nacimiento,
-                        fecha_fallecimiento,
-                        edad_inscrita,
-                        dedicatoria
-                    `)
-                    .in("sepultura_id", ids)
-                    .order("nombre_completo"),
+    .select(`
+        id,
+        sepultura_id,
+        nombre_completo,
+        es_nn,
+        identificador_complementario,
+        fecha_nacimiento,
+        fecha_fallecimiento,
+        edad_inscrita,
+        dedicatoria
+    `)
+    .in("sepultura_id", ids)
+    .order("nombre_completo"),
 
                 db.from("sepultura_fotos")
                     .select(`
