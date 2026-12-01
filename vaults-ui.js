@@ -1731,7 +1731,7 @@ if (nnEditSelect) {
             }
 
             data = result;
-
+            currentUserRole = result.funcionario?.rol || "";
             selectedCemetery = "";
             selectedPavilion = "";
             selectedGallery = "";
