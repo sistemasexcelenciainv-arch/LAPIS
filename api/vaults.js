@@ -131,12 +131,16 @@ module.exports = async function handler(req, res) {
         }
 
         return res.status(200).json({
-            authenticated: true,
-            cementerios: cemResult.data || [],
-            sepulturas: vaults,
-            fallecidos: people,
-            fotografias: photos
-        });
+    authenticated: true,
+    funcionario: {
+        username: funcionario.username,
+        rol: funcionario.rol
+    },
+    cementerios: cemResult.data || [],
+    sepulturas: vaults,
+    fallecidos: people,
+    fotografias: photos
+});
 
     } catch (error) {
         console.error("[LAPIS VAULTS]", {
