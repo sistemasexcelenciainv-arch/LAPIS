@@ -1212,6 +1212,53 @@ function loadPersonIntoInputs(index) {
     renderPersonSelector();
 }
 
+function updateNNFieldsVisibility() {
+    const esNN = fieldTipoIdentificacion.value === 'nn';
+
+    nnIdentifierSection.classList.toggle('hidden', !esNN);
+
+    fieldNombreInscrito.readOnly = esNN;
+
+    if (esNN) {
+        fieldNombreInscrito.value = 'N.N.';
+    }
+
+    const tieneIdentificador =
+        fieldTieneIdentificador.value === 'si';
+
+    nnIdentifierInputSection.classList.toggle(
+        'hidden',
+        !esNN || !tieneIdentificador
+    );
+}
+
+fieldTipoIdentificacion.addEventListener('change', () => {
+    updateNNFieldsVisibility();
+
+    if (fieldTipoIdentificacion.value === 'nn') {
+        fieldNombreInscrito.value = 'N.N.';
+    } else {
+        fieldNombreInscrito.value = '';
+    }
+
+    saveCurrentPersonFromInputs();
+    renderPersonSelector();
+});
+
+fieldTieneIdentificador.addEventListener('change', () => {
+    updateNNFieldsVisibility();
+
+    if (fieldTieneIdentificador.value === 'no') {
+        fieldIdentificadorComplementario.value = '';
+    }
+
+    saveCurrentPersonFromInputs();
+});
+
+fieldIdentificadorComplementario.addEventListener('input', () => {
+    saveCurrentPersonFromInputs();
+});
+
 
     function updateFichaStatusBadge(isCompleted, customEstado = null) {
         const currentEstado = customEstado || fieldEstado.value;
