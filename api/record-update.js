@@ -275,6 +275,11 @@ module.exports = async function handler(req, res) {
             if (!nombre || nombre.length > 250) {
                 return res.status(400).json({
                     error: "El nombre completo es obligatorio."
+                    const esNN = body.es_nn === true;
+
+const identificador = esNN
+    ? cleanText(body.identificador_complementario)
+    : "";
                 });
             }
 
@@ -286,9 +291,12 @@ module.exports = async function handler(req, res) {
             ];
 
             const changes = {
-                nombre_completo: nombre,
-                actualizado_en: new Date().toISOString()
-            };
+    nombre_completo: esNN ? "N.N." : nombre,
+    es_nn: esNN,
+    identificador_complementario:
+        esNN ? identificador || null : null,
+    actualizado_en: new Date().toISOString()
+};
 
             for (const field of fields) {
                 const value = cleanText(body[field]);
