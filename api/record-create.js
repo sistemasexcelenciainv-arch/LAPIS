@@ -397,7 +397,7 @@ fallecidos.push({
         cleanText(persona.dedicatoria, 2000) || null
 });
 
-
+} // Cierra el ciclo de personas
     if (estado === "Libre" && fallecidos.length > 0) {
         return res.status(400).json({
             success: false,
