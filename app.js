@@ -773,7 +773,15 @@ const fieldIdentificadorComplementario =
         fieldCodigoOriginal.value = f.codigoOriginal || '#FILA/0 #P0 G0';
         fieldSerialManual.value = f.serialManual || '';
         fieldEstado.value = f.estado || 'Legible';
-        peopleRecords = JSON.parse(JSON.stringify(f.peopleRecords || [{ nombre: '', nacimiento: '', fallecimiento: '', edad: '', dedicatoria: '' }]));
+        peopleRecords = JSON.parse(JSON.stringify(f.peopleRecords || [{
+    nombre: '',
+    es_nn: false,
+    identificador_complementario: null,
+    nacimiento: '',
+    fallecimiento: '',
+    edad: '',
+    dedicatoria: ''
+}]));
         loadPersonIntoInputs(f.activePersonIndex || 0);
         fieldInscripcionCompleta.value = f.inscripcionCompleta || '';
         extractedText.value = f.extractedText || '';
