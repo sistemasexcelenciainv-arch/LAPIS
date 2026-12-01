@@ -1577,6 +1577,32 @@ ${(() => {
         `;
 
         editor.style.display = "block";
+        
+const nnEditSelect = editor.querySelector("#lvEsNNEdit");
+
+if (nnEditSelect) {
+    nnEditSelect.addEventListener("change", () => {
+        const isNN = nnEditSelect.value === "true";
+
+        const nameInput = editor.querySelector("#lvNombreEdit");
+        const identifierWrap = editor.querySelector("#lvIdentifierEditWrap");
+
+        nameInput.readOnly = isNN;
+
+        if (isNN) {
+            nameInput.value = "N.N.";
+        } else if (nameInput.value.trim().toUpperCase() === "N.N.") {
+            nameInput.value = "";
+        }
+
+        identifierWrap.style.display = isNN ? "" : "none";
+
+        if (!isNN) {
+            editor.querySelector("#lvIdentifierEdit").value = "";
+        }
+    });
+}
+
 
         editor.querySelector("#lvCancelButton")
             .addEventListener("click", hideEditor);
