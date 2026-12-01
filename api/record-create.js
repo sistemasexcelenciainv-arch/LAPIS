@@ -483,8 +483,9 @@ let insertedPhotoId = null;
             });
         }
 
-       
-        // 10. BUSCAR O CREAR BOVEDA POR UBICACION
+        // 10. CREAR SIEMPRE UNA NUEVA BOVEDA
+        // Cada bóveda tiene un serial independiente.
+        // La ubicación física puede repetirse.
 
         const selectSepultura = `
             id,
@@ -501,86 +502,45 @@ let insertedPhotoId = null;
             actualizado_en
         `;
 
-        let { data: sepultura, error: searchError } = await db
-            .from("sepulturas")
-            .select(selectSepultura)
-            .eq("cementerio_id", cementerioId)
-            .eq("pabellon", pabellon)
-            .eq("galeria", galeria)
-            .eq("fila", fila)
-            .maybeSingle();
+        const { data: nuevaSepultura, error: insertError } =
+            await db
+                .from("sepulturas")
+                .insert({
+                    cementerio_id: cementerioId,
+                    codigo_original: codigoOriginal,
+                    codigo_inventario: codigoInventario,
+                    pabellon,
+                    galeria,
+                    fila,
+                    estado,
+                    observaciones
+                })
+                .select(selectSepultura)
+                .single();
 
-        if (searchError) throw searchError;
-
-        if (sepultura) {
-            // REUTILIZAR LA BOVEDA EXISTENTE.
-            // No sobrescribir sus datos ni su serial.
-            reutilizada = true;
-            sepulturaId = sepultura.id;
-
-            console.log(
-                "[LAPIS] Reutilizando bóveda:",
-                sepultura.serial
+        if (insertError) {
+            console.error(
+                "[LAPIS] Error creando nueva bóveda:",
+                insertError
             );
 
-        } else {
-            // CREAR NUEVA BOVEDA.
-            // El serial lo genera PostgreSQL automáticamente.
-
-            const { data: nuevaSepultura, error: insertError } =
-                await db
-                    .from("sepulturas")
-                    .insert({
-                        cementerio_id: cementerioId,
-                        codigo_original: codigoOriginal,
-                        codigo_inventario: codigoInventario,
-                        pabellon,
-                        galeria,
-                        fila,
-                        estado,
-                        observaciones
-                    })
-                    .select(selectSepultura)
-                    .single();
-
-            if (insertError) {
-                // Otra solicitud pudo crear la misma ubicación
-                // mientras esta solicitud estaba ejecutándose.
-
-                if (insertError.code === "23505") {
-                    const { data: existente, error: retryError } =
-                        await db
-                            .from("sepulturas")
-                            .select(selectSepultura)
-                            .eq("cementerio_id", cementerioId)
-                            .eq("pabellon", pabellon)
-                            .eq("galeria", galeria)
-                            .eq("fila", fila)
-                            .maybeSingle();
-
-                    if (retryError) throw retryError;
-
-                    if (!existente) {
-                        return res.status(409).json({
-                            success: false,
-                            error: "El código original o de inventario ya pertenece a otra bóveda."
-                        });
-                    }
-
-                    sepultura = existente;
-                    reutilizada = true;
-                    sepulturaId = existente.id;
-
-                } else {
-                    throw insertError;
-                }
-
-            } else {
-                sepultura = nuevaSepultura;
-                sepulturaId = nuevaSepultura.id;
-                createdSepultura = true;
-            }
+            throw insertError;
         }
+
+        sepultura = nuevaSepultura;
+        sepulturaId = nuevaSepultura.id;
+        createdSepultura = true;
+        reutilizada = false;
+
+        console.log(
+            "[LAPIS] Nueva bóveda creada:",
+            sepultura.serial,
+            "ID:",
+            sepultura.id
+        );
+
+        // 11. REGISTRAR SOLAMENTE FALLECIDOS NUEVOS
+
 
         // 11. REGISTRAR SOLAMENTE FALLECIDOS NUEVOS
 
