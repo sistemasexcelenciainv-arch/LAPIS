@@ -353,6 +353,14 @@
                             <label>FILA</label>
                             <select id="lvRow"></select>
                         </div>
+                        <div class="lv-field">
+    <label>TIPO DE FALLECIDO</label>
+    <select id="lvPersonType">
+        <option value="all">Todos</option>
+        <option value="identified">Identificados</option>
+        <option value="nn">No identificados (N.N.)</option>
+    </select>
+</div>
 
                     </div>
 
