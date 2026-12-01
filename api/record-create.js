@@ -596,6 +596,8 @@ let insertedPhotoId = null;
                     id,
                     sepultura_id,
                     nombre_completo,
+                        es_nn,
+    identificador_complementario,
                     fecha_nacimiento,
                     fecha_fallecimiento,
                     edad_inscrita,
