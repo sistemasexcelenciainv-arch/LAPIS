@@ -2590,7 +2590,15 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
         fieldCodigoOriginal.value = '#FILA/0 #P0 G0';
         fieldSerialManual.value = '';
         fieldEstado.value = 'Legible';
-        peopleRecords = [{ nombre: '', nacimiento: '', fallecimiento: '', edad: '', dedicatoria: '' }];
+        peopleRecords = [{
+    nombre: '',
+    es_nn: false,
+    identificador_complementario: null,
+    nacimiento: '',
+    fallecimiento: '',
+    edad: '',
+    dedicatoria: ''
+}];
         loadPersonIntoInputs(0);
         fieldInscripcionCompleta.value = '';
         updateFichaStatusBadge(false);
