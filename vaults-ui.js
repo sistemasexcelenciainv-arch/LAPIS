@@ -425,6 +425,11 @@
                 selectedRow = e.target.value;
                 render();
             });
+        modal.querySelector("#lvPersonType")
+    .addEventListener("change", e => {
+        selectedPersonType = e.target.value;
+        render();
+    });
 
         modal.querySelector("#lvSearch")
             .addEventListener("input", e => {
