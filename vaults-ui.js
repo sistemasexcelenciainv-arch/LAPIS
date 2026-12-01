@@ -441,7 +441,16 @@
         // Delegación de eventos para los botones de edición.
        
 modal.addEventListener("click", async e => {
+    // ELIMINAR FALLECIDO (SOLO ADMINISTRADORES)
+    const deleteButton = e.target.closest("[data-lv-delete]");
 
+    if (deleteButton) {
+        await deleteFallecido(
+            deleteButton.dataset.lvDelete,
+            deleteButton
+        );
+        return;
+    }
     // DESCARGAR PDF DE LA BÓVEDA
     const pdfButton = e.target.closest("[data-lv-pdf]");
 
