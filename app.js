@@ -1170,7 +1170,9 @@ function saveCurrentPersonFromInputs() {
         peopleRecords.forEach((p, idx) => {
             const opt = document.createElement('option');
             opt.value = String(idx);
-            opt.textContent = p.nombre ? `Persona ${idx + 1} (${p.nombre})` : `Persona ${idx + 1}`;
+           opt.textContent = p.nombre
+    ? `Persona ${idx + 1} (${p.es_nn ? 'N.N.' : p.nombre})`
+    : `Persona ${idx + 1}`;
             if (idx === activePersonIndex) opt.selected = true;
             personSelector.appendChild(opt);
         });
