@@ -1249,7 +1249,6 @@ function loadPersonIntoInputs(index) {
     renderPersonSelector();
 }
 
-
 function updateNNFieldsVisibility() {
     const esNN = fieldTipoIdentificacion.value === 'nn';
 
@@ -1262,34 +1261,38 @@ function updateNNFieldsVisibility() {
     }
 
     const tieneIdentificador =
-        fieldTieneIdentificador.value === 'si';
+        esNN && fieldTieneIdentificador.value === 'si';
 
     nnIdentifierInputSection.classList.toggle(
         'hidden',
-        !esNN || !tieneIdentificador
+        !tieneIdentificador
     );
 }
 
 fieldTipoIdentificacion.addEventListener('change', () => {
-    updateNNFieldsVisibility();
+    const esNN = fieldTipoIdentificacion.value === 'nn';
 
-    if (fieldTipoIdentificacion.value === 'nn') {
+    if (esNN) {
         fieldNombreInscrito.value = 'N.N.';
+        fieldTieneIdentificador.value = 'no';
+        fieldIdentificadorComplementario.value = '';
     } else {
         fieldNombreInscrito.value = '';
+        fieldTieneIdentificador.value = 'no';
+        fieldIdentificadorComplementario.value = '';
     }
 
+    updateNNFieldsVisibility();
     saveCurrentPersonFromInputs();
     renderPersonSelector();
 });
 
 fieldTieneIdentificador.addEventListener('change', () => {
-    updateNNFieldsVisibility();
-
     if (fieldTieneIdentificador.value === 'no') {
         fieldIdentificadorComplementario.value = '';
     }
 
+    updateNNFieldsVisibility();
     saveCurrentPersonFromInputs();
 });
 
