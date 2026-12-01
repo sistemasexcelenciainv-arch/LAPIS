@@ -1456,15 +1456,48 @@ ${(() => {
                 </div>
             `
             : `
-                <div class="lv-form-field lv-form-wide">
-                    <label for="lvNombreEdit">Nombre completo *</label>
-                    <input
-                        id="lvNombreEdit"
-                        name="nombre_completo"
-                        maxlength="250"
-                        required
-                        value="${esc(record.nombre_completo || "")}">
-                </div>
+                
+<div class="lv-form-field">
+    <label for="lvEsNNEdit">Tipo de identificación</label>
+    <select id="lvEsNNEdit" name="es_nn">
+        <option value="false"
+            ${record.es_nn === true ? "" : "selected"}>
+            Identificado
+        </option>
+        <option value="true"
+            ${record.es_nn === true ? "selected" : ""}>
+            No identificado (N.N.)
+        </option>
+    </select>
+</div>
+
+<div class="lv-form-field lv-form-wide">
+    <label for="lvNombreEdit">Nombre completo *</label>
+    <input
+        id="lvNombreEdit"
+        name="nombre_completo"
+        maxlength="250"
+        required
+        value="${esc(record.es_nn === true ? "N.N." : record.nombre_completo || "")}"
+        ${record.es_nn === true ? "readonly" : ""}>
+</div>
+
+<div class="lv-form-field lv-form-wide"
+    id="lvIdentifierEditWrap"
+    style="${record.es_nn === true ? "" : "display:none;"}">
+
+    <label for="lvIdentifierEdit">
+        Identificador complementario
+    </label>
+
+    <input
+        id="lvIdentifierEdit"
+        name="identificador_complementario"
+        maxlength="150"
+        value="${esc(record.identificador_complementario || "")}"
+        placeholder="Serial, código o referencia">
+</div>
+
 
                 <div class="lv-form-field">
                     <label for="lvNacimientoEdit">
