@@ -10,7 +10,8 @@
     let selectedRow = "";
     let searchTerm = "";
     let selectedPersonType = "all";
-
+    let currentUserRole = "";
+    
     const esc = value => String(value ?? "").replace(
         /[&<>"']/g,
         c => ({
