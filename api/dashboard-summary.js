@@ -216,7 +216,7 @@ module.exports = async function handler(req, res) {
         admin
             .from("fallecidos")
             .select("id", { count: "exact" })
-            .eq("nombre_completo", "N.N.")
+            .eq("es_nn", true)
             .limit(1)
             },
 
