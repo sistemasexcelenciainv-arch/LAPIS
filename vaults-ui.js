@@ -1619,6 +1619,15 @@ if (nnEditSelect) {
         const saveButton = form.querySelector("#lvSaveButton");
         const formData = new FormData(form);
         const payload = Object.fromEntries(formData.entries());
+        if (payload.tipo === "fallecido") {
+    payload.es_nn = payload.es_nn === "true";
+
+    if (payload.es_nn) {
+        payload.nombre_completo = "N.N.";
+    } else {
+        payload.identificador_complementario = "";
+    }
+}
 
         if (payload.tipo === "sepultura") {
             payload.pabellon = Number(payload.pabellon);
