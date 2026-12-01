@@ -392,17 +392,27 @@ const fallecidos = peopleRecords
     }
 
     // ESPERAR CONFIRMACION DE AUTENTICACION
+// CARGA DE CEMENTERIOS DESPUÉS DE AUTENTICACIÓN
 
-    document.addEventListener(
-        'lapis:authenticated',
-        () => {
-            console.log(
-                '[LAPIS AUTH] Sesión confirmada. Cargando cementerios.'
-            );
+let lapisCementeriosCargados = false;
 
-            lapisCargarCementerios();
-        },
-    );
+async function lapisIniciarCargaCementerios() {
+    if (lapisCementeriosCargados) return;
+
+    lapisCementeriosCargados = true;
+
+    try {
+        await lapisCargarCementerios();
+    } catch (error) {
+        lapisCementeriosCargados = false;
+        console.error('[LAPIS] Error iniciando cementerios:', error);
+    }
+}
+
+document.addEventListener('lapis:authenticated', () => {
+    console.log('[LAPIS AUTH] Sesión confirmada.');
+    lapisIniciarCargaCementerios();
+});
 
     // ============================================
     // FIN DE LA CORRECCIÓN
