@@ -372,18 +372,31 @@ module.exports = async function handler(req, res) {
             });
         }
 
-        fallecidos.push({
-            nombre_completo: nombre,
-            fecha_nacimiento:
-                cleanText(persona.fecha_nacimiento, 100) || null,
-            fecha_fallecimiento:
-                cleanText(persona.fecha_fallecimiento, 100) || null,
-            edad_inscrita:
-                cleanText(persona.edad_inscrita, 100) || null,
-            dedicatoria:
-                cleanText(persona.dedicatoria, 2000) || null
-        });
-    }
+     
+const esNN = persona.es_nn === true;
+
+const identificador = esNN
+    ? cleanText(persona.identificador_complementario, 150) || null
+    : null;
+
+fallecidos.push({
+    nombre_completo: esNN ? "N.N." : nombre,
+    es_nn: esNN,
+    identificador_complementario: identificador,
+
+    fecha_nacimiento:
+        cleanText(persona.fecha_nacimiento, 100) || null,
+
+    fecha_fallecimiento:
+        cleanText(persona.fecha_fallecimiento, 100) || null,
+
+    edad_inscrita:
+        cleanText(persona.edad_inscrita, 100) || null,
+
+    dedicatoria:
+        cleanText(persona.dedicatoria, 2000) || null
+});
+
 
     if (estado === "Libre" && fallecidos.length > 0) {
         return res.status(400).json({
