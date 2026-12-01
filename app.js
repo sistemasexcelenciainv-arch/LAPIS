@@ -491,6 +491,20 @@ if (btnSaveRecord) {
     const btnAddPerson = document.getElementById('btnAddPerson');
     const btnRemovePerson = document.getElementById('btnRemovePerson');
     const fieldNombreInscrito = document.getElementById('fieldNombreInscrito');
+    const fieldTipoIdentificacion =
+    document.getElementById('fieldTipoIdentificacion');
+
+const nnIdentifierSection =
+    document.getElementById('nnIdentifierSection');
+
+const fieldTieneIdentificador =
+    document.getElementById('fieldTieneIdentificador');
+
+const nnIdentifierInputSection =
+    document.getElementById('nnIdentifierInputSection');
+
+const fieldIdentificadorComplementario =
+    document.getElementById('fieldIdentificadorComplementario');
     const fieldNacimiento = document.getElementById('fieldNacimiento');
     const fieldFallecimiento = document.getElementById('fieldFallecimiento');
     const fieldEdadInscrita = document.getElementById('fieldEdadInscrita');
