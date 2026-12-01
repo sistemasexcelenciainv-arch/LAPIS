@@ -594,6 +594,25 @@ modal.addEventListener("click", async e => {
 
         const people = data.fallecidos || [];
         const photos = data.fotografias || [];
+        // FILTRO POR TIPO DE FALLECIDO
+if (selectedPersonType !== "all") {
+    records = records.filter(v => {
+        const associated = people.filter(p =>
+            String(p.sepultura_id) === String(v.id)
+        );
+
+        return associated.some(p => {
+            const isNN = p.es_nn === true ||
+                /^N\.?N\.?$/i.test(
+                    String(p.nombre_completo || "").trim()
+                );
+
+            return selectedPersonType === "nn"
+                ? isNN
+                : !isNN;
+        });
+    });
+}
 
         if (searchTerm) {
             records = records.filter(v => {
