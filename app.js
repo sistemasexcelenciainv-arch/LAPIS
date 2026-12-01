@@ -1201,32 +1201,36 @@ function loadPersonIntoInputs(index) {
 
     const esNN = p.es_nn === true;
 
-    fieldTipoIdentificacion.value = esNN ? 'nn' : 'identificado';
+    // Cargar clasificación sin disparar eventos de cambio.
+    fieldTipoIdentificacion.value = esNN
+        ? 'nn'
+        : 'identificado';
 
+    // Cargar nombre.
     fieldNombreInscrito.value = esNN
         ? 'N.N.'
         : (p.nombre || '');
 
     fieldNombreInscrito.readOnly = esNN;
 
-    fieldTipoIdentificacion.dispatchEvent(
-        new Event('change')
-    );
-
+    // Cargar identificador complementario.
     fieldTieneIdentificador.value =
         p.identificador_complementario ? 'si' : 'no';
 
     fieldIdentificadorComplementario.value =
         p.identificador_complementario || '';
 
+    // Cargar los demás datos.
     fieldNacimiento.value = p.nacimiento || '';
     fieldFallecimiento.value = p.fallecimiento || '';
     fieldEdadInscrita.value = p.edad || '';
     fieldDedicatoria.value = p.dedicatoria || '';
 
+    // Actualizar visualización.
     updateNNFieldsVisibility();
     renderPersonSelector();
 }
+
 
 function updateNNFieldsVisibility() {
     const esNN = fieldTipoIdentificacion.value === 'nn';
