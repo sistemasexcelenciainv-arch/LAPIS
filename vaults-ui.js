@@ -9,6 +9,7 @@
     let selectedGallery = "";
     let selectedRow = "";
     let searchTerm = "";
+    let selectedPersonType = "all";
 
     const esc = value => String(value ?? "").replace(
         /[&<>"']/g,
