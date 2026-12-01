@@ -624,7 +624,10 @@ if (selectedPersonType !== "all") {
                     v.serial,
                     v.codigo_original,
                     v.codigo_inventario,
-                    ...associated.map(p => p.nombre_completo)
+                ...associated.flatMap(p => [
+    p.nombre_completo,
+    p.identificador_complementario
+])
                 ].join(" ").toLowerCase();
 
                 return searchable.includes(searchTerm);
