@@ -1358,6 +1358,85 @@ ${(() => {
         }
     }
 
+async function deleteFallecido(id, button) {
+
+    if (currentUserRole !== "administrador") {
+        showMessage(
+            "No tienes permisos para eliminar registros.",
+            "error"
+        );
+        return;
+    }
+
+    const person = (data?.fallecidos || []).find(
+        p => String(p.id) === String(id)
+    );
+
+    if (!person) {
+        showMessage(
+            "No se encontró el fallecido.",
+            "error"
+        );
+        return;
+    }
+
+    const confirmed = window.confirm(
+        "¿ESTÁS SEGURO DE ELIMINAR ESTE REGISTRO?\n\n" +
+        "Nombre: " + person.nombre_completo + "\n" +
+        "ID: " + person.id + "\n\n" +
+        "Esta acción no se puede deshacer."
+    );
+
+    if (!confirmed) return;
+
+    button.disabled = true;
+    button.textContent = "Eliminando...";
+
+    try {
+        const response = await fetch(
+            "/api/fallecido-delete",
+            {
+                method: "DELETE",
+                credentials: "same-origin",
+                cache: "no-store",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ id })
+            }
+        );
+
+        const result = await response.json().catch(() => ({}));
+
+        if (!response.ok || !result.success) {
+            throw new Error(
+                result.error || "No fue posible eliminar el registro."
+            );
+        }
+
+        data.fallecidos = data.fallecidos.filter(
+            p => String(p.id) !== String(id)
+        );
+
+        render();
+
+        showMessage(
+            "Registro eliminado correctamente.",
+            "success"
+        );
+
+    } catch (error) {
+
+        showMessage(
+            error.message || "Error eliminando el registro.",
+            "error"
+        );
+
+        button.disabled = false;
+        button.textContent = "🗑 Eliminar fallecido";
+    }
+}
+
     function showMessage(message, type) {
         const box = modal.querySelector("#lvMessage");
         box.textContent = message;
