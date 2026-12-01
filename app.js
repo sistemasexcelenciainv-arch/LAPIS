@@ -1,4 +1,4 @@
-**
+/**
 
  * Lector de Imágenes con OCR Gemini, Tesseract y PaddleOCR
 
