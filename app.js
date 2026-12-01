@@ -1141,16 +1141,29 @@ const fieldIdentificadorComplementario =
     extractedText.addEventListener('input', updateWordCount);
 
     // --- GESTIÓN DE LA FICHA INDIVIDUAL (DATOS PARA EXCEL) ---
-    function saveCurrentPersonFromInputs() {
-        if (!peopleRecords[activePersonIndex]) return;
-        peopleRecords[activePersonIndex] = {
-            nombre: fieldNombreInscrito.value.trim(),
-            nacimiento: fieldNacimiento.value.trim(),
-            fallecimiento: fieldFallecimiento.value.trim(),
-            edad: fieldEdadInscrita.value.trim(),
-            dedicatoria: fieldDedicatoria.value.trim()
-        };
-    }
+    
+function saveCurrentPersonFromInputs() {
+    if (!peopleRecords[activePersonIndex]) return;
+
+    const esNN = fieldTipoIdentificacion.value === 'nn';
+
+    peopleRecords[activePersonIndex] = {
+        nombre: esNN ? 'N.N.' : fieldNombreInscrito.value.trim(),
+
+        es_nn: esNN,
+
+        identificador_complementario:
+            esNN && fieldTieneIdentificador.value === 'si'
+                ? fieldIdentificadorComplementario.value.trim()
+                : null,
+
+        nacimiento: fieldNacimiento.value.trim(),
+        fallecimiento: fieldFallecimiento.value.trim(),
+        edad: fieldEdadInscrita.value.trim(),
+        dedicatoria: fieldDedicatoria.value.trim()
+    };
+}
+
 
     function renderPersonSelector() {
         personSelector.innerHTML = '';
