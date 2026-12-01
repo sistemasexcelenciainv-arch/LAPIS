@@ -236,6 +236,20 @@
                 font-weight:750;
                 cursor:pointer;
             }
+            .lv-delete-btn {
+    border: 1px solid #fecaca;
+    background: #fff1f2;
+    color: #b91c1c;
+    border-radius: 9px;
+    padding: 8px 11px;
+    font-weight: 750;
+    cursor: pointer;
+}
+
+.lv-delete-btn:disabled {
+    opacity: .6;
+    cursor: wait;
+}
             .lv-editor {
                 display:none;
                 margin:14px 0;
