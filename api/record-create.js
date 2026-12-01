@@ -562,18 +562,11 @@ let insertedPhotoId = null;
             )
         );
 
-       const personasNuevas = fallecidos.filter(persona => {
-    const nombreNormalizado = persona.nombre_completo
-        .trim()
-        .toLowerCase();
+               // Cada persona es un registro independiente.
+        // Los nombres N.N. pueden repetirse.
+        // No eliminar personas por coincidencia de nombre.
 
-    if (nombresExistentes.has(nombreNormalizado)) {
-        return false;
-    }
-
-    nombresExistentes.add(nombreNormalizado);
-    return true;
-});
+        const personasNuevas = fallecidos;
 
         let peopleSaved = [];
 
