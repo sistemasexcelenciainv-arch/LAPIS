@@ -659,12 +659,15 @@ const fieldIdentificadorComplementario =
             codigoOriginal: '#FILA/0 #P0 G0',
             serialManual: '',
             estado: 'Legible',
-            peopleRecords: [{ nombre: '', nacimiento: '', fallecimiento: '', edad: '', dedicatoria: '' }],
-            activePersonIndex: 0,
-            inscripcionCompleta: '',
-            extractedText: '',
-            isCompleted: false
-        };
+           peopleRecords: [{
+    nombre: '',
+    es_nn: false,
+    identificador_complementario: null,
+    nacimiento: '',
+    fallecimiento: '',
+    edad: '',
+    dedicatoria: ''
+}],
     }
 
     function saveActiveLapidaState() {
