@@ -1304,7 +1304,15 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
     btnAddPerson.addEventListener('click', () => {
         saveCurrentPersonFromInputs();
-        peopleRecords.push({ nombre: '', nacimiento: '', fallecimiento: '', edad: '', dedicatoria: '' });
+       peopleRecords.push({
+    nombre: '',
+    es_nn: false,
+    identificador_complementario: null,
+    nacimiento: '',
+    fallecimiento: '',
+    edad: '',
+    dedicatoria: ''
+});
         loadPersonIntoInputs(peopleRecords.length - 1);
         showToast(`Persona ${peopleRecords.length} añadida a la ficha.`, 'info');
     });
