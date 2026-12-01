@@ -1504,7 +1504,15 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
         fieldCodigoOriginal.value = ficha.codigoOriginal || '#FILA/0 #P0 G0';
         fieldSerialManual.value = ficha.serialManual || '';
         fieldEstado.value = ficha.estado || 'Legible';
-        peopleRecords = JSON.parse(JSON.stringify(ficha.peopleRecords || [{ nombre: '', nacimiento: '', fallecimiento: '', edad: '', dedicatoria: '' }]));
+       peopleRecords = JSON.parse(JSON.stringify(ficha.peopleRecords || [{
+    nombre: '',
+    es_nn: false,
+    identificador_complementario: null,
+    nacimiento: '',
+    fallecimiento: '',
+    edad: '',
+    dedicatoria: ''
+}]));
         loadPersonIntoInputs(0);
         fieldInscripcionCompleta.value = ficha.inscripcionCompleta || '';
         updateFichaStatusBadge(Boolean(ficha.isCompleted), ficha.estado);
