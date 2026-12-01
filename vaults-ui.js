@@ -732,12 +732,26 @@ ${(() => {
 
                                 ${associated.length
                                     ? associated.map(p => `
-                                        <div>
-                                            <strong>
-                                                ${esc(p.nombre_completo)}
-                                            </strong>
-                                            <br>
-                                            Nacimiento:
+                                       
+<div>
+    <strong>
+        ${esc(p.nombre_completo)}
+    </strong>
+
+    ${p.es_nn === true ||
+        /^N\.?N\.?$/i.test(String(p.nombre_completo || "").trim())
+        ? `<span class="lv-status" style="margin-left:6px;background:#fef3c7;color:#92400e;">N.N. · No identificado</span>`
+        : ""
+    }
+
+    ${p.identificador_complementario
+        ? `<br><strong>Identificador complementario:</strong> ${esc(p.identificador_complementario)}`
+        : ""
+    }
+
+    <br>
+    Nacimiento:
+
                                             ${esc(p.fecha_nacimiento || "No registrado")}
                                             <br>
                                             Fallecimiento:
