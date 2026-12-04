@@ -2886,7 +2886,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
             }
 
             // Ejemplos: "RESTREPO AMPARO 93/03" y "BETANCOURT CAICEDO EDWIN 003537". Requiere nombre en mayúsculas y código numérico final.
-            const namedMatch = line.match(/^([A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ'’.-]*(?:\s+[A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ'’.-]*){1,4})\s+(\d{3,6}(?:[/-]\d{2,4})?)$/);
+            const namedMatch = line.match(/^([A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ'’.-]*(?:\s+[A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ'’.-]*){1,4})\s+(?:\d{3,6}|\d{2,6}[/-]\d{2,4})$/);
             if (namedMatch && !/^(ACCION DE|GRACIAS A|BENDITAS ALMAS|OFRECE|RECUERDO DE|EN MEMORIA DE)$/i.test(namedMatch[1].trim())) {
                 addPerson({ nombre: namedMatch[1].trim(), es_nn: false });
             }
