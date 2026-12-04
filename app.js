@@ -1102,7 +1102,8 @@ const fieldIdentificadorComplementario =
 
     function updateImageViewerZoom() {
         if (!imageViewerImage || !viewerZoomLabel) return;
-        imageViewerImage.style.transform = `scale(${imageViewerZoom})`;
+        imageViewerImage.style.transform = `rotate(${imgRotation}deg) scale(${imageViewerZoom})`;
+        imageViewerImage.style.filter = `brightness(${imgBrightness}%) contrast(${imgContrast}%)`;
         viewerZoomLabel.textContent = `${Math.round(imageViewerZoom * 100)}%`;
     }
 
