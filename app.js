@@ -854,6 +854,17 @@ document.addEventListener('lapis:authenticated', () => {
 
     const imagePreview = document.getElementById('imagePreview');
 
+    // Visualizador modal ampliado (independiente del OCR y del almacenamiento).
+    const imageViewerModal = document.getElementById('imageViewerModal');
+    const imageViewerImage = document.getElementById('imageViewerImage');
+    const imageViewerViewport = document.getElementById('imageViewerViewport');
+    const imageViewerTitle = document.getElementById('imageViewerTitle');
+    const viewerZoomLabel = document.getElementById('viewerZoomLabel');
+    const btnCloseImageViewer = document.getElementById('btnCloseImageViewer');
+    const btnViewerZoomIn = document.getElementById('btnViewerZoomIn');
+    const btnViewerZoomOut = document.getElementById('btnViewerZoomOut');
+    const btnViewerZoomReset = document.getElementById('btnViewerZoomReset');
+
     const scannerLaser = document.getElementById('scannerLaser');
 
  
@@ -1085,6 +1096,63 @@ const fieldIdentificadorComplementario =
     let isPaused = false;
 
     let activeEngine = 'paddleocr';
+
+    // Zoom del visualizador modal; no altera los píxeles usados por OCR ni los datos originales.
+    let imageViewerZoom = 1;
+
+    function updateImageViewerZoom() {
+        if (!imageViewerImage || !viewerZoomLabel) return;
+        imageViewerImage.style.transform = `scale(${imageViewerZoom})`;
+        viewerZoomLabel.textContent = `${Math.round(imageViewerZoom * 100)}%`;
+    }
+
+    function openImageViewer() {
+        if (!currentImageSource || !imageViewerModal || !imageViewerImage) return;
+        imageViewerImage.src = currentImageSource;
+        const activeItem = lapidasBatch[activeLapidaIndex];
+        imageViewerTitle.textContent = activeItem?.name || `Lápida ${activeLapidaIndex + 1}`;
+        imageViewerZoom = 1;
+        updateImageViewerZoom();
+        imageViewerModal.classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+        btnCloseImageViewer?.focus();
+    }
+
+    function closeImageViewer() {
+        if (!imageViewerModal) return;
+        imageViewerModal.classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
+        if (imageViewerImage) imageViewerImage.src = '';
+        imagePreview?.focus?.();
+    }
+
+    imagePreview?.addEventListener('click', openImageViewer);
+    imagePreview?.classList.add('cursor-zoom-in');
+    btnCloseImageViewer?.addEventListener('click', closeImageViewer);
+    btnViewerZoomIn?.addEventListener('click', () => {
+        imageViewerZoom = Math.min(4, Math.round((imageViewerZoom + 0.25) * 100) / 100);
+        updateImageViewerZoom();
+    });
+    btnViewerZoomOut?.addEventListener('click', () => {
+        imageViewerZoom = Math.max(0.5, Math.round((imageViewerZoom - 0.25) * 100) / 100);
+        updateImageViewerZoom();
+    });
+    btnViewerZoomReset?.addEventListener('click', () => {
+        imageViewerZoom = 1;
+        updateImageViewerZoom();
+        if (imageViewerViewport) {
+            imageViewerViewport.scrollTop = 0;
+            imageViewerViewport.scrollLeft = 0;
+        }
+    });
+    imageViewerModal?.addEventListener('click', (event) => {
+        if (event.target === imageViewerModal) closeImageViewer();
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && imageViewerModal && !imageViewerModal.classList.contains('hidden')) {
+            closeImageViewer();
+        }
+    });
 
  
 
@@ -1722,7 +1790,7 @@ const fieldIdentificadorComplementario =
 
  
 
-    async function addFilesToBatch(fileList, autoScanFirst = true) {
+    async function addFilesToBatch(fileList, autoScanFirst = false) {
 
         if (isScanning) {
 
@@ -2060,7 +2128,7 @@ const fieldIdentificadorComplementario =
 
         if (!e.target.files || e.target.files.length === 0) return;
 
-        addFilesToBatch(e.target.files, true);
+        addFilesToBatch(e.target.files, false);
 
     });
 
@@ -3702,7 +3770,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
         }
 
-        addFilesToBatch(e.dataTransfer.files, true);
+        addFilesToBatch(e.dataTransfer.files, false);
 
     });
 
@@ -3798,7 +3866,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
         const capturedDataUrl = helperCanvas.toDataURL('image/png');
 
-        loadImageIntoPreview(capturedDataUrl, true);
+        loadImageIntoPreview(capturedDataUrl, false);
 
         showToast('Foto capturada y escaneando...', 'success');
 
@@ -3932,7 +4000,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
         const sampleDataUrl = helperCanvas.toDataURL('image/png');
 
-        loadImageIntoPreview(sampleDataUrl, true);
+        loadImageIntoPreview(sampleDataUrl, false);
 
         showToast('Ejemplo en tipografía cursiva generado y escaneando...', 'info');
 
@@ -4028,7 +4096,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
         const techDataUrl = helperCanvas.toDataURL('image/png');
 
-        loadImageIntoPreview(techDataUrl, true);
+        loadImageIntoPreview(techDataUrl, false);
 
         showToast('Ficha de ejemplo #FILA/0 #P0 G0 generada y escaneando...', 'info');
 
@@ -4892,11 +4960,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
         stopSpeech();
 
-        if (currentImageSource && !isScanning) {
-
-            runOCRProcess();
-
-        }
+        // Cambiar el idioma no debe iniciar un escaneo ni consumir recursos automáticamente.
 
     });
 
