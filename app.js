@@ -2857,6 +2857,44 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
     // Extractor inteligente local (devuelve objeto estructurado sin tocar el DOM directamente)
 
+    // Extracción conservadora de varias personas cuando hay identificadores explícitos.
+    // Evita convertir líneas de dedicatorias en fallecidos.
+    function extractMultiplePeopleFromLocalText(inscriptionText) {
+        const lines = (inscriptionText || '').split(/\r?\n/)
+            .map(line => line.replace(/\s+/g, ' ').trim()).filter(Boolean);
+        const people = [];
+        const seen = new Set();
+
+        const addPerson = (person) => {
+            const key = (person.nombre || '').toLocaleUpperCase('es-CO') + '|' + (person.identificador_complementario || '');
+            if (!person.nombre || seen.has(key)) return;
+            seen.add(key);
+            people.push({
+                nombre: person.nombre,
+                es_nn: person.es_nn === true,
+                identificador_complementario: person.es_nn ? (person.identificador_complementario || null) : null,
+                nacimiento: '', fallecimiento: '', edad: '', dedicatoria: ''
+            });
+        };
+
+        for (const line of lines) {
+            const normalizedLine = line.toLocaleUpperCase('es-CO');
+            // Ejemplos: "N.N. HOMBRE 141/03" o "N.N. 003698".
+            const nnMatch = normalizedLine.match(/^N\s*\.?\s*N\s*\.?\s*(?:(?:HOMBRE|MASCULINO|MUJER|FEMENINO)\s*)?(\d{2,6}(?:[/-]\d{2,4})?)?\s*$/i);
+            if (nnMatch) {
+                addPerson({ nombre: 'N.N.', es_nn: true, identificador_complementario: nnMatch[1] || null });
+                continue;
+            }
+
+            // Ejemplos: "RESTREPO AMPARO 93/03" y "BETANCOURT CAICEDO EDWIN 003537". Requiere nombre en mayúsculas y código numérico final.
+            const namedMatch = normalizedLine.match(/^([A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ'’.-]*(?:\s+[A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ'’.-]*){1,4})\s+(?:\d{3,6}|\d{2,6}[/-]\d{2,4})$/);
+            if (namedMatch && !/^(ACCION DE|GRACIAS A|BENDITAS ALMAS|OFRECE|RECUERDO DE|EN MEMORIA DE)$/i.test(namedMatch[1].trim())) {
+                addPerson({ nombre: namedMatch[1].trim(), es_nn: false });
+            }
+        }
+        return people.length >= 2 ? people : [];
+    }
+
     function buildFichaFromLocalText(rawText) {
 
         const text = (rawText || '').trim();
@@ -2872,6 +2910,17 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
         if (watermarkCode) ficha.codigoOriginal = watermarkCode;
 
         const inscriptionText = removePhotoWatermarkArtifacts(text);
+
+        // Priorizar múltiples registros solo cuando cada persona tiene un patrón explícito.
+        const multiplePeople = extractMultiplePeopleFromLocalText(inscriptionText);
+        if (multiplePeople.length >= 2) {
+            ficha.peopleRecords = multiplePeople;
+            ficha.estado = 'Legible';
+            ficha.inscripcionCompleta = inscriptionText;
+            ficha.extractedText = text;
+            ficha.isCompleted = true;
+            return ficha;
+        }
 
  
 
