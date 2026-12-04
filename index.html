@@ -645,6 +645,26 @@
         </div>
     </div>
 
+    <!-- Visualizador ampliado de imágenes LAPIS -->
+    <div id="imageViewerModal" class="hidden fixed inset-0 z-[70] bg-slate-950/95 backdrop-blur-sm p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="imageViewerTitle">
+        <div class="w-full h-full flex flex-col max-w-7xl mx-auto">
+            <div class="flex items-center justify-between gap-3 py-2 text-white">
+                <h2 id="imageViewerTitle" class="text-sm sm:text-base font-bold">Visualizador de imagen</h2>
+                <div class="flex items-center gap-2">
+                    <button id="btnViewerZoomOut" type="button" title="Alejar" aria-label="Alejar" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-xl font-bold">−</button>
+                    <span id="viewerZoomLabel" class="text-xs font-semibold tabular-nums min-w-12 text-center">100%</span>
+                    <button id="btnViewerZoomIn" type="button" title="Acercar" aria-label="Acercar" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-xl font-bold">+</button>
+                    <button id="btnViewerZoomReset" type="button" class="px-3 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold">Ajustar</button>
+                    <button id="btnCloseImageViewer" type="button" title="Cerrar" aria-label="Cerrar visualizador" class="w-9 h-9 rounded-xl bg-rose-600 hover:bg-rose-500 text-xl font-bold">×</button>
+                </div>
+            </div>
+            <div id="imageViewerViewport" class="flex-1 min-h-0 overflow-auto flex items-center justify-center rounded-2xl bg-black/40 border border-white/10">
+                <img id="imageViewerImage" alt="Imagen ampliada de la lápida" class="max-w-full max-h-full object-contain select-none" draggable="false">
+            </div>
+            <p class="text-center text-[11px] text-slate-300 py-2">Usa + y − para ampliar o reducir. Pulsa Escape para cerrar.</p>
+        </div>
+    </div>
+
     <!-- Modal para configurar la Clave API Personal de Gemini -->
     <div id="apiKeyModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
