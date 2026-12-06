@@ -2041,13 +2041,13 @@ const fieldIdentificadorComplementario =
                                 const result = await processSingleLapidaItem(item, selectedLang);
                                 item.ficha = result.ficha;
                             } catch (itemErr) {
-                                console.warn(\`No se pudo completar el OCR de la lápida #\${startIndex + 1}:\`, itemErr);
+                                console.warn(`No se pudo completar el OCR de la lápida #${startIndex + 1}:`, itemErr);
                                 const fallbackText = await recognizeWithTesseractFast(item.dataUrl, selectedLang, false).catch(() => '');
                                 item.ficha = buildFichaFromLocalText(fallbackText);
                             }
                         }
                     } catch (groupErr) {
-                        console.warn(\`No se pudo completar el grupo OCR desde la lápida #\${startIndex + 1}:\`, groupErr);
+                        console.warn(`No se pudo completar el grupo OCR desde la lápida #${startIndex + 1}:`, groupErr);
                         if (activeEngine === 'paddleocr') {
                             failedHandwritingCount += group.length;
                             group.forEach(item => {
@@ -2062,9 +2062,9 @@ const fieldIdentificadorComplementario =
                     }
                     completedCount += group.length;
                     const pct = Math.round((completedCount / total) * 100);
-                    progressBar.style.width = \`\${pct}%\`;
-                    progressPercent.textContent = \`\${pct}%\`;
-                    statusText.lastChild.textContent = \` Completadas \${completedCount} de \${total} lápidas...\`;
+                    progressBar.style.width = `${pct}%`;
+                    progressPercent.textContent = `${pct}%`;
+                    statusText.lastChild.textContent = ` Completadas ${completedCount} de ${total} lápidas...`;
                     renderBatchTray();
                 }
             }
