@@ -28,7 +28,7 @@ function readBody(req) {
 
 function validId(value) {
     const id = String(value ?? "").trim();
-    if (!/^\\d{1,19}$/.test(id)) return null;
+    if (!/^\d{1,19}$/.test(id)) return null;
     try {
         const number = BigInt(id);
         return number > 0n && number <= 9223372036854775807n ? id : null;
