@@ -375,9 +375,6 @@ dashboard.querySelector("#lapisOpenScanner")
 
             const data = result.resumen;
 
-            const number = value =>
-                new Intl.NumberFormat("es-CO").format(value || 0);
-
             animateCounter(dashboard.querySelector("#statCementerios"), data.cementerios);
 
             animateCounter(dashboard.querySelector("#statActivos"), data.cementerios_activos);
