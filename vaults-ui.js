@@ -1919,7 +1919,7 @@ if (nnEditSelect) {
         saveButton.textContent = "Guardando...";
 
         try {
-            const response = await fetch("/api/fallecido-create", {
+            const response = await fetch("/api/record-update", {
                 method: "POST",
                 credentials: "same-origin",
                 cache: "no-store",
