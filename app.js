@@ -2938,7 +2938,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
             }
         }
 
-        return people.length >= 2 ? people : [];
+        return people.length >= 2 || (people.length === 1 && people[0].es_nn === true) ? people : [];
     }
 
     function buildFichaFromLocalText(rawText) {
