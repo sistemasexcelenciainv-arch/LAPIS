@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 480" role="img" aria-labelledby="title desc">
+<title id="title">LAPIS</title><desc id="desc">Emblema institucional LAPIS en acero grafito y azul tecnológico.</desc>
+<defs>
+ <linearGradient id="steel" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#697783"/><stop offset=".24" stop-color="#303a44"/><stop offset=".62" stop-color="#151c23"/><stop offset="1" stop-color="#56616b"/></linearGradient>
+ <linearGradient id="panel" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#34414d"/><stop offset="1" stop-color="#101820"/></linearGradient>
+ <linearGradient id="cyan" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#4d9fc9"/><stop offset=".5" stop-color="#a2e7ff"/><stop offset="1" stop-color="#4d9fc9"/></linearGradient>
+ <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b8d0df"/><stop offset=".45" stop-color="#526d7b"/><stop offset="1" stop-color="#17232c"/></linearGradient>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur stdDeviation="8"/></filter>
+</defs>
+<ellipse cx="210" cy="454" rx="150" ry="13" fill="#0b1117" opacity=".22" filter="url(#shadow)"/>
+<path d="M80 430 80 125 118 91 142 24 278 24 302 91 340 125 340 430Z" fill="url(#steel)" stroke="#8996a0" stroke-width="5" stroke-linejoin="round"/>
+<path d="M101 414V132l34-31 23-57h104l23 57 34 31v282Z" fill="#151d25" stroke="#0c1218" stroke-width="5"/>
+<path d="M118 145 151 116h118l33 29v214H118Z" fill="url(#panel)" stroke="#6b7782" stroke-width="2"/>
+<path d="M165 117h90" stroke="url(#cyan)" stroke-width="4" stroke-linecap="round"/>
+<rect x="137" y="153" width="146" height="102" rx="5" fill="#07111a" stroke="#718391" stroke-width="2"/>
+<path d="M147 164h126v80H147Z" fill="#0c1b27" stroke="#344d5d"/>
+<text x="210" y="214" text-anchor="middle" font-family="Arial,sans-serif" font-size="34" font-weight="700" letter-spacing="3" fill="#bfeaff">LAPIS</text>
+<path d="M166 228h88" stroke="url(#cyan)" stroke-width="2"/>
+<path d="M210 390c-8-65-10-88-2-112 12 24 15 51 2 112Z" fill="url(#leaf)" stroke="#b7d4e2" stroke-width="1.4"/>
+<path d="M204 394c-43-48-56-67-58-92 27 13 48 39 58 92Z" fill="url(#leaf)" stroke="#9eb9c9" stroke-width="1.4"/>
+<path d="M216 394c43-48 56-67 58-92-27 13-48 39-58 92Z" fill="url(#leaf)" stroke="#9eb9c9" stroke-width="1.4"/>
+<path d="M191 401c-60-24-80-40-91-63 35 0 68 22 91 63Z" fill="url(#leaf)" stroke="#91b2c4" stroke-width="1.3"/>
+<path d="M229 401c60-24 80-40 91-63-35 0-68 22-91 63Z" fill="url(#leaf)" stroke="#91b2c4" stroke-width="1.3"/>
+<path d="M85 414h250l-16 25H101Z" fill="#202a33" stroke="#7b8993" stroke-width="3"/>
+<path d="M116 441h188" stroke="url(#cyan)" stroke-width="3" stroke-linecap="round"/>
+<circle cx="105" cy="135" r="4" fill="#9aa8b2"/><circle cx="315" cy="135" r="4" fill="#9aa8b2"/>
+<circle cx="105" cy="402" r="4" fill="#9aa8b2"/><circle cx="315" cy="402" r="4" fill="#9aa8b2"/>
+</svg>
