@@ -2167,7 +2167,7 @@ const fieldIdentificadorComplementario =
 
             'Dedicatoria',
 
-            'Inscripcion completa'
+            'Observaciones'
 
         ];
 
@@ -3701,7 +3701,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
             doc.setTextColor(30, 41, 59);
 
-            doc.text('Inscripción completa:', margin, cursorY + 2);
+            doc.text('Observaciones:', margin, cursorY + 2);
 
             cursorY += 5;
 
