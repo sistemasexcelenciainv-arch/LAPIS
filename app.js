@@ -1013,6 +1013,8 @@ document.addEventListener('lapis:authenticated', () => {
 
     const btnExportPdf = document.getElementById('btnExportPdf');
 
+    const btnClearFicha = document.getElementById('btnClearFicha');
+
     const bovedaFileInput = document.getElementById('bovedaFileInput');
 
     const bovedaUploadLabel = document.getElementById('bovedaUploadLabel');
@@ -5316,6 +5318,49 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
     });
 
  
+
+    // --- LIMPIAR DATOS DE LA FICHA, CONSERVANDO LA UBICACIÓN FÍSICA ---
+    btnClearFicha?.addEventListener('click', () => {
+        const confirmed = window.confirm(
+            'Se limpiarán los datos de esta ficha y la fotografía adicional de la bóveda. ' +
+            'Se conservarán el cementerio, pabellón, galería y fila. ¿Deseas continuar?'
+        );
+
+        if (!confirmed) return;
+
+        fieldCodigoOriginal.value = '#FILA/0 #P0 G0';
+        fieldSerialManual.value = '';
+        fieldEstado.value = 'Legible';
+
+        peopleRecords = [{
+            nombre: '',
+            es_nn: false,
+            identificador_complementario: null,
+            nacimiento: '',
+            fallecimiento: '',
+            edad: '',
+            dedicatoria: ''
+        }];
+
+        loadPersonIntoInputs(0);
+        fieldInscripcionCompleta.value = '';
+        updateFichaStatusBadge(false);
+
+        bovedaImageSource = null;
+        bovedaFileInput.value = '';
+        bovedaImagePreview.src = '';
+        bovedaPreviewBox.classList.add('hidden');
+        btnClearBoveda.classList.add('hidden');
+        bovedaUploadLabel.textContent = 'Subir Foto Bóveda';
+
+        // Actualizar también la ficha activa del lote, si existe.
+        saveActiveLapidaState();
+
+        showToast(
+            'Datos de la ficha limpiados. La ubicación física se conservó.',
+            'success'
+        );
+    });
 
     // --- LIMPIAR TODO ---
 
