@@ -2857,41 +2857,87 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
     // Extractor inteligente local (devuelve objeto estructurado sin tocar el DOM directamente)
 
-    // Extracción conservadora de varias personas cuando hay identificadores explícitos.
-    // Evita convertir líneas de dedicatorias en fallecidos.
+    // Extracción local de varias personas. Admite identificadores en la misma línea
+    // o en la línea inmediatamente siguiente, como suele ocurrir en OCR de placas.
     function extractMultiplePeopleFromLocalText(inscriptionText) {
         const lines = (inscriptionText || '').split(/\r?\n/)
-            .map(line => line.replace(/\s+/g, ' ').trim()).filter(Boolean);
+            .map(line => line.replace(/\s+/g, ' ').trim())
+            .filter(Boolean);
         const people = [];
         const seen = new Set();
+        const ignored = /^(ACCION DE|ACCION|GRACIAS A|BENDITAS ALMAS|ALMAS POR|POR LOS|FAVORES RECIBIDOS|OFRECE|RECUERDO DE|EN MEMORIA DE|SIEMPRE ESTARAS|NUESTRO CORAZON|DESCANSA EN PAZ)$/i;
+        const codeOnly = /^(\d{2,6}(?:[/-]\d{2,4})?)$/;
+        const normalize = value => value.toLocaleUpperCase('es-CO').replace(/[.·]/g, '.').trim();
 
         const addPerson = (person) => {
-            const key = (person.nombre || '').toLocaleUpperCase('es-CO') + '|' + (person.identificador_complementario || '');
-            if (!person.nombre || seen.has(key)) return;
+            const name = (person.nombre || '').trim();
+            const identifier = (person.identificador_complementario || '').trim();
+            const key = normalize(name) + '|' + identifier;
+            if (!name || seen.has(key)) return;
             seen.add(key);
             people.push({
-                nombre: person.nombre,
+                nombre: name,
                 es_nn: person.es_nn === true,
-                identificador_complementario: person.es_nn ? (person.identificador_complementario || null) : null,
-                nacimiento: '', fallecimiento: '', edad: '', dedicatoria: ''
+                identificador_complementario: person.es_nn ? (identifier || null) : null,
+                nacimiento: '',
+                fallecimiento: '',
+                edad: '',
+                dedicatoria: ''
             });
         };
 
-        for (const line of lines) {
-            const normalizedLine = line.toLocaleUpperCase('es-CO');
-            // Ejemplos: "N.N. HOMBRE 141/03" o "N.N. 003698".
-            const nnMatch = normalizedLine.match(/^N\s*\.?\s*N\s*\.?\s*(?:(?:HOMBRE|MASCULINO|MUJER|FEMENINO)\s*)?(\d{2,6}(?:[/-]\d{2,4})?)?\s*$/i);
-            if (nnMatch) {
-                addPerson({ nombre: 'N.N.', es_nn: true, identificador_complementario: nnMatch[1] || null });
+        const isNameLine = value => {
+            const line = normalize(value);
+            if (ignored.test(line) || line.length < 5 || line.length > 65) return false;
+            if (/\d/.test(line) || /^(N\s*\.?\s*N\s*\.?)(\s|$)/i.test(line)) return false;
+            const words = line.split(/\s+/);
+            return words.length >= 2 && words.length <= 5
+                && words.every(word => /^[A-ZÁÉÍÓÚÜÑ'’.-]+$/.test(word));
+        };
+
+        for (let i = 0; i < lines.length; i++) {
+            const line = normalize(lines[i]);
+
+            // N.N. con género e identificador juntos o separados en líneas consecutivas.
+            const nnInline = line.match(/^N\s*\.?\s*N\s*\.?\s*(?:(HOMBRE|MASCULINO|MUJER|FEMENINO)\s*)?(\d{2,6}(?:[/-]\d{2,4})?)?$/i);
+            if (nnInline) {
+                let identifier = nnInline[2] || '';
+                if (!identifier && lines[i + 1] && codeOnly.test(normalize(lines[i + 1]))) {
+                    identifier = normalize(lines[i + 1]);
+                    i++;
+                }
+                addPerson({ nombre: 'N.N.', es_nn: true, identificador_complementario: identifier });
                 continue;
             }
 
-            // Ejemplos: "RESTREPO AMPARO 93/03" y "BETANCOURT CAICEDO EDWIN 003537". Requiere nombre en mayúsculas y código numérico final.
-            const namedMatch = normalizedLine.match(/^([A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ'’.-]*(?:\s+[A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ'’.-]*){1,4})\s+(?:\d{3,6}|\d{2,6}[/-]\d{2,4})$/);
-            if (namedMatch && !/^(ACCION DE|GRACIAS A|BENDITAS ALMAS|OFRECE|RECUERDO DE|EN MEMORIA DE)$/i.test(namedMatch[1].trim())) {
-                addPerson({ nombre: namedMatch[1].trim(), es_nn: false });
+            // Nombre e identificador en la misma línea.
+            const namedInline = line.match(/^([A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ'’.-]*(?:\s+[A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ'’.-]*){1,4})\s+(\d{2,6}(?:[/-]\d{2,4})?)$/);
+            if (namedInline && !ignored.test(namedInline[1].trim())) {
+                addPerson({ nombre: namedInline[1].trim(), es_nn: false });
+                continue;
+            }
+
+            // Nombre en una línea e identificador en la siguiente.
+            if (isNameLine(line) && lines[i + 1] && codeOnly.test(normalize(lines[i + 1]))) {
+                addPerson({ nombre: line, es_nn: false });
+                i++;
+                continue;
+            }
+
+            // OCR puede separar el nombre en dos líneas y dejar el código junto al segundo apellido.
+            if (isNameLine(line) && lines[i + 1]) {
+                const next = normalize(lines[i + 1]);
+                const trailingCode = next.match(/^([A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ'’.-]*(?:\s+[A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ'’.-]*){0,3})\s+(\d{2,6}(?:[/-]\d{2,4})?)$/);
+                if (trailingCode) {
+                    const combined = line + ' ' + trailingCode[1].trim();
+                    if (isNameLine(combined) && !ignored.test(combined)) {
+                        addPerson({ nombre: combined, es_nn: false });
+                        i++;
+                    }
+                }
             }
         }
+
         return people.length >= 2 ? people : [];
     }
 
