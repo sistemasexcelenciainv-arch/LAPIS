@@ -14,256 +14,62 @@
 
     const styles = `
         #lapisDashboard {
-            position: fixed;
-            inset: 0;
-            z-index: 900000;
-            overflow-y: auto;
-            background: #f4f7fb;
-            color: #172033;
-            font-family: Inter, Arial, sans-serif;
+            --lapis-graphite:#17232d; --lapis-graphite-soft:#263642;
+            --lapis-steel:#526875; --lapis-cyan:#4d9fc9; --lapis-cyan-light:#a8e4f8;
+            --lapis-ink:#24323d; --lapis-muted:#71818e; --lapis-border:#dbe4e9;
+            position:fixed; inset:0; z-index:900000; overflow-y:auto;
+            background:radial-gradient(circle at 8% 3%,rgba(77,159,201,.10),transparent 28rem),linear-gradient(180deg,#f4f7f9 0%,#edf2f5 100%);
+            color:var(--lapis-ink); font-family:Inter,Arial,sans-serif;
         }
-
-        #lapisDashboard * {
-            box-sizing: border-box;
-        }
-
-        .lapis-container {
-            width: min(1120px, calc(100% - 36px));
-            margin: auto;
-            padding: 28px 0 45px;
-        }
-
-        .lapis-top {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 15px;
-            margin-bottom: 30px;
-        }
-
-        .lapis-brand {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-
-        .lapis-logo {
-            width: 47px;
-            height: 47px;
-            display: grid;
-            place-items: center;
-            border-radius: 15px;
-            color: white;
-            font-size: 22px;
-            font-weight: 900;
-            background: linear-gradient(135deg,#1d4ed8,#6366f1);
-        }
-
-        .lapis-brand h1 {
-            margin: 0;
-            font-size: 21px;
-            font-weight: 850;
-        }
-
-        .lapis-brand p {
-            margin: 3px 0 0;
-            color: #8290a5;
-            font-size: 11px;
-        }
-
-        .lapis-user {
-            padding: 10px 14px;
-            border: 1px solid #e2e8f0;
-            border-radius: 12px;
-            background: white;
-            color: #475569;
-            font-size: 12px;
-        }
-
-        .lapis-welcome {
-            padding: 36px;
-            border-radius: 24px;
-            color: white;
-            background: linear-gradient(
-                115deg,#142b59,#1d4e89,#315ec2
-            );
-            box-shadow: 0 18px 45px #1e3a8a20;
-        }
-
-        .lapis-welcome small {
-            color: #bfdbfe;
-            font-weight: 800;
-            letter-spacing: 1.5px;
-            text-transform: uppercase;
-        }
-
-        .lapis-welcome h2 {
-            margin: 12px 0 8px;
-            font-size: clamp(26px,4vw,36px);
-            font-weight: 850;
-        }
-
-        .lapis-welcome p {
-            margin: 0;
-            max-width: 650px;
-            color: #dbeafe;
-            font-size: 14px;
-            line-height: 1.7;
-        }
-
-        .lapis-section-title {
-            margin: 30px 0 15px;
-            font-size: 16px;
-            font-weight: 800;
-        }
-
-        .lapis-stats {
-            display: grid;
-            grid-template-columns:repeat(5,1fr);
-            gap: 14px;
-        }
-
-        .lapis-stat {
-            padding: 20px;
-            min-height: 125px;
-            border: 1px solid #e5eaf2;
-            border-radius: 18px;
-            background: white;
-        }
-
-        .lapis-stat-icon {
-            font-size: 21px;
-            margin-bottom: 12px;
-        }
-
-        .lapis-stat strong {
-            display: block;
-            font-size: 29px;
-            color: #172b50;
-        }
-
-        .lapis-stat span {
-            display: block;
-            margin-top: 4px;
-            color: #8290a5;
-            font-size: 11px;
-        }
-
-        .lapis-modules {
-            display: grid;
-            grid-template-columns: repeat(2,1fr);
-            gap: 16px;
-        }
-
-        .lapis-module {
-            display: flex;
-            align-items: center;
-            gap: 17px;
-            min-height: 125px;
-            padding: 22px;
-            border: 1px solid #e1e8f2;
-            border-radius: 20px;
-            background: white;
-            text-align: left;
-            cursor: pointer;
-            transition: .2s;
-        }
-
-        .lapis-module:hover {
-            transform: translateY(-3px);
-            border-color: #9db9ef;
-            box-shadow: 0 12px 28px #1e40af12;
-        }
-
-        .lapis-module-icon {
-            width: 54px;
-            height: 54px;
-            flex-shrink: 0;
-            display: grid;
-            place-items: center;
-            border-radius: 16px;
-            color: #2857b8;
-            background: #edf3ff;
-            font-size: 25px;
-        }
-
-        .lapis-module strong {
-            display: block;
-            color: #1b2942;
-            font-size: 15px;
-        }
-
-        .lapis-module span {
-            display: block;
-            margin-top: 6px;
-            color: #77839a;
-            font-size: 12px;
-            line-height: 1.5;
-        }
-
-        .lapis-arrow {
-            margin-left: auto;
-            color: #91a0b8;
-            font-size: 24px;
-        }
-
-        .lapis-error {
-            margin-top: 15px;
-            padding: 12px;
-            border-radius: 12px;
-            background: #fff1f2;
-            color: #991b1b;
-            font-size: 12px;
-        }
-
-        .lapis-footer {
-            margin-top: 28px;
-            color: #9aa5b7;
-            text-align: center;
-            font-size: 11px;
-        }
-
-        #lapisBackDashboard {
-            display: none;
-            position: fixed;
-            z-index: 899999;
-            right: 20px;
-            bottom: 20px;
-            padding: 13px 17px;
-            border: none;
-            border-radius: 12px;
-            color: white;
-            background: #1d4ed8;
-            font-size: 12px;
-            font-weight: 800;
-            cursor: pointer;
-            box-shadow: 0 8px 25px #1e40af40;
-        }
-
-        @media(max-width:760px) {
-            .lapis-container {
-                width: calc(100% - 26px);
-                padding-top: 18px;
-            }
-
-            .lapis-welcome {
-                padding: 26px 22px;
-            }
-
-            .lapis-stats {
-                grid-template-columns: repeat(2,1fr);
-                gap: 10px;
-            }
-
-            .lapis-modules {
-                grid-template-columns: 1fr;
-            }
-
-            .lapis-user {
-                font-size: 10px;
-                padding: 8px;
-            }
-        }
+        #lapisDashboard *{box-sizing:border-box}
+        .lapis-container{width:min(1180px,calc(100% - 40px));margin:auto;padding:24px 0 45px}
+        .lapis-top{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:28px;animation:lapisFadeUp .55s ease both}
+        .lapis-brand{display:flex;align-items:center;gap:14px}
+        .lapis-logo{position:relative;width:52px;height:52px;display:grid;place-items:center;overflow:hidden;border:1px solid rgba(168,228,248,.45);border-radius:17px;color:#f5fbff;font-size:23px;font-weight:900;letter-spacing:-.8px;background:linear-gradient(145deg,#344c5b 0%,#17232d 72%);box-shadow:0 8px 20px rgba(23,35,45,.18),inset 0 1px rgba(255,255,255,.18)}
+        .lapis-logo::after{content:"";position:absolute;width:38px;height:38px;right:-18px;bottom:-21px;border:1px solid rgba(168,228,248,.75);border-radius:50%;box-shadow:0 0 0 5px rgba(77,159,201,.12)}
+        .lapis-brand h1{margin:0;color:var(--lapis-graphite);font-size:23px;font-weight:850;letter-spacing:-.7px}
+        .lapis-brand p{margin:3px 0 0;color:var(--lapis-muted);font-size:11px}
+        .lapis-user{padding:10px 15px;border:1px solid var(--lapis-border);border-radius:14px;background:rgba(255,255,255,.82);color:#526573;font-size:12px;box-shadow:0 4px 14px rgba(28,48,61,.035);backdrop-filter:blur(10px)}
+        .lapis-welcome{position:relative;isolation:isolate;overflow:hidden;padding:38px 42px;border:1px solid rgba(168,228,248,.20);border-radius:27px;color:white;background:radial-gradient(circle at 88% 20%,rgba(77,159,201,.35),transparent 22rem),linear-gradient(115deg,#17232d 0%,#263d4c 58%,#31566a 100%);box-shadow:0 20px 45px rgba(24,48,63,.16);animation:lapisFadeUp .65s .06s ease both}
+        .lapis-welcome::before,.lapis-welcome::after{content:"";position:absolute;z-index:-1;border:1px solid rgba(168,228,248,.13);border-radius:50%;pointer-events:none}
+        .lapis-welcome::before{width:300px;height:300px;right:-85px;top:-185px;box-shadow:0 0 0 24px rgba(168,228,248,.025),0 0 0 52px rgba(168,228,248,.02)}
+        .lapis-welcome::after{width:180px;height:180px;right:115px;bottom:-145px;box-shadow:0 0 0 20px rgba(168,228,248,.025)}
+        .lapis-welcome small{color:var(--lapis-cyan-light);font-size:11px;font-weight:850;letter-spacing:1.8px;text-transform:uppercase}
+        .lapis-welcome h2{margin:12px 0 8px;font-size:clamp(26px,4vw,36px);font-weight:850;letter-spacing:-.8px}
+        .lapis-welcome p{margin:0;max-width:680px;color:#d5e3ea;font-size:14px;line-height:1.75}
+        .lapis-section-title{display:flex;align-items:center;gap:10px;margin:31px 0 15px;color:var(--lapis-graphite);font-size:16px;font-weight:850;letter-spacing:-.2px}
+        .lapis-section-title::before{content:"";width:4px;height:18px;border-radius:8px;background:linear-gradient(180deg,var(--lapis-cyan-light),var(--lapis-cyan))}
+        .lapis-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:15px}
+        .lapis-stat{position:relative;isolation:isolate;overflow:hidden;min-height:142px;padding:19px 20px 18px;border:1px solid var(--lapis-border);border-radius:19px;background:rgba(255,255,255,.94);box-shadow:0 5px 18px rgba(29,53,68,.035);transition:transform .24s ease,box-shadow .24s ease,border-color .24s ease;animation:lapisFadeUp .55s ease both}
+        .lapis-stat:nth-child(1){animation-delay:.08s}.lapis-stat:nth-child(2){animation-delay:.13s}.lapis-stat:nth-child(3){animation-delay:.18s}.lapis-stat:nth-child(4){animation-delay:.23s}.lapis-stat:nth-child(5){animation-delay:.28s}
+        .lapis-stat::after{content:"";position:absolute;z-index:-1;width:92px;height:92px;right:-43px;top:-48px;border-radius:50%;background:rgba(77,159,201,.07);transition:transform .3s ease}
+        .lapis-stat:hover{transform:translateY(-4px);border-color:#a9c9d8;box-shadow:0 13px 28px rgba(32,75,96,.10)}
+        .lapis-stat:hover::after{transform:scale(1.55)}
+        .lapis-stat-icon{display:grid;place-items:center;width:38px;height:38px;margin-bottom:13px;border:1px solid #dcebf1;border-radius:12px;color:#327fa8;background:linear-gradient(145deg,#f4fbfe,#e7f2f7);font-size:18px;transition:transform .25s ease}
+        .lapis-stat:hover .lapis-stat-icon{transform:translateY(-2px) rotate(-4deg)}
+        .lapis-stat strong{display:block;color:var(--lapis-graphite);font-size:clamp(25px,2.3vw,30px);font-weight:850;font-variant-numeric:tabular-nums;letter-spacing:-.8px;line-height:1.15}
+        .lapis-stat span{display:block;margin-top:7px;color:var(--lapis-muted);font-size:11px;font-weight:550}
+        .lapis-modules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px}
+        .lapis-module{position:relative;display:flex;align-items:center;gap:17px;min-height:132px;padding:23px 25px;overflow:hidden;border:1px solid var(--lapis-border);border-radius:21px;background:rgba(255,255,255,.96);text-align:left;cursor:pointer;box-shadow:0 5px 18px rgba(29,53,68,.035);transition:transform .24s ease,border-color .24s ease,box-shadow .24s ease,background .24s ease;animation:lapisFadeUp .6s .18s ease both}
+        .lapis-module::before{content:"";position:absolute;left:0;top:18px;bottom:18px;width:3px;border-radius:0 5px 5px 0;background:var(--lapis-cyan);transform:scaleY(0);transform-origin:center;transition:transform .24s ease}
+        .lapis-module:hover{transform:translateY(-4px);border-color:#a9c9d8;background:#fcfeff;box-shadow:0 14px 30px rgba(32,75,96,.10)}
+        .lapis-module:hover::before{transform:scaleY(1)}
+        .lapis-module:focus-visible{outline:3px solid rgba(77,159,201,.35);outline-offset:3px}
+        .lapis-module-icon{width:56px;height:56px;flex-shrink:0;display:grid;place-items:center;border:1px solid #d8eaf1;border-radius:17px;color:#327fa8;background:linear-gradient(145deg,#f4fbfe,#e6f2f7);font-size:25px;transition:transform .24s ease,background .24s ease}
+        .lapis-module:hover .lapis-module-icon{transform:scale(1.06);background:linear-gradient(145deg,#eaf7fc,#d8edf5)}
+        .lapis-module strong{display:block;color:var(--lapis-graphite);font-size:15px;font-weight:800}
+        .lapis-module span{display:block;margin-top:6px;color:var(--lapis-muted);font-size:12px;line-height:1.55}
+        .lapis-arrow{margin-left:auto;color:#79a8bd;font-size:27px;transition:transform .2s ease,color .2s ease}
+        .lapis-module:hover .lapis-arrow{transform:translateX(4px);color:#327fa8}
+        .lapis-error{margin-top:15px;padding:12px;border:1px solid #f4c9c9;border-radius:12px;background:#fff5f5;color:#991b1b;font-size:12px}
+        .lapis-footer{margin-top:30px;color:#8797a2;text-align:center;font-size:11px;letter-spacing:.15px}
+        #lapisBackDashboard{display:none;position:fixed;z-index:899999;right:20px;bottom:20px;padding:13px 17px;border:1px solid rgba(168,228,248,.3);border-radius:13px;color:#f5fbff;background:linear-gradient(135deg,#263d4c,#17232d);font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 10px 25px rgba(23,35,45,.24);transition:transform .2s ease,box-shadow .2s ease}
+        #lapisBackDashboard:hover{transform:translateY(-2px);box-shadow:0 14px 28px rgba(23,35,45,.3)}
+        @keyframes lapisFadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+        @media(prefers-reduced-motion:reduce){#lapisDashboard *,#lapisBackDashboard{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
+        @media(max-width:900px){.lapis-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+        @media(max-width:640px){.lapis-container{width:calc(100% - 26px);padding-top:17px}.lapis-top{margin-bottom:20px}.lapis-logo{width:45px;height:45px;border-radius:14px}.lapis-brand h1{font-size:20px}.lapis-welcome{padding:27px 23px;border-radius:21px}.lapis-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.lapis-stat{min-height:132px;padding:15px}.lapis-modules{grid-template-columns:1fr}.lapis-module{min-height:112px;padding:18px}.lapis-user{max-width:52%;overflow-wrap:anywhere;text-align:right;font-size:10px;padding:8px 10px}}
+        @media(max-width:360px){.lapis-stats{grid-template-columns:1fr}}
     `;
 
     function createDashboard() {
@@ -480,6 +286,42 @@ dashboard.querySelector("#lapisOpenScanner")
         return dashboard;
     }
 
+    // Animación breve de los indicadores; el valor final siempre viene del servidor.
+    function animateCounter(element, value) {
+        const target = Number(value) || 0;
+        const formatter = new Intl.NumberFormat("es-CO");
+        if (element._lapisCountFrame) {
+            cancelAnimationFrame(element._lapisCountFrame);
+        }
+
+        const reducedMotion = window.matchMedia &&
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+        if (reducedMotion || target === 0) {
+            element.textContent = formatter.format(target);
+            return;
+        }
+
+        const duration = 1050;
+        const startTime = performance.now();
+
+        function tick(now) {
+            const progress = Math.min((now - startTime) / duration, 1);
+            const eased = 1 - Math.pow(1 - progress, 3);
+            element.textContent = formatter.format(Math.round(target * eased));
+
+            if (progress < 1) {
+                element._lapisCountFrame = requestAnimationFrame(tick);
+            } else {
+                element.textContent = formatter.format(target);
+                element._lapisCountFrame = null;
+            }
+        }
+
+        element.textContent = formatter.format(0);
+        element._lapisCountFrame = requestAnimationFrame(tick);
+    }
+
     async function loadSummary() {
         const errorBox =
             dashboard.querySelector("#lapisDashboardError");
@@ -536,20 +378,15 @@ dashboard.querySelector("#lapisOpenScanner")
             const number = value =>
                 new Intl.NumberFormat("es-CO").format(value || 0);
 
-            dashboard.querySelector("#statCementerios")
-                .textContent = number(data.cementerios);
+            animateCounter(dashboard.querySelector("#statCementerios"), data.cementerios);
 
-            dashboard.querySelector("#statActivos")
-                .textContent = number(data.cementerios_activos);
+            animateCounter(dashboard.querySelector("#statActivos"), data.cementerios_activos);
 
-            dashboard.querySelector("#statSepulturas")
-                .textContent = number(data.sepulturas);
+            animateCounter(dashboard.querySelector("#statSepulturas"), data.sepulturas);
 
-            dashboard.querySelector("#statFallecidos")
-                .textContent = number(data.fallecidos);
+            animateCounter(dashboard.querySelector("#statFallecidos"), data.fallecidos);
 
-            dashboard.querySelector("#statNN")
-    .textContent = number(data.fallecidos_nn);
+            animateCounter(dashboard.querySelector("#statNN"), data.fallecidos_nn);
 
         } catch (error) {
             errorBox.textContent = error.message;
