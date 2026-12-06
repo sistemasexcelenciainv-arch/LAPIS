@@ -2024,50 +2024,60 @@ const fieldIdentificadorComplementario =
  
 
             async function workerLoop() {
+
                 while (cursor < total) {
-                    const groupSize = activeEngine === 'paddleocr' ? 2 : 1;
-                    const startIndex = cursor;
-                    const group = lapidasBatch.slice(startIndex, Math.min(total, startIndex + groupSize));
-                    cursor += group.length;
+
+                    const idx = cursor++;
+
+                    const item = lapidasBatch[idx];
+
                     try {
+
+                        const result = await processSingleLapidaItem(item, selectedLang);
+
+                        item.ficha = result.ficha;
+
+                    } catch (itemErr) {
+
+                        console.warn(`No se pudo completar el OCR de la lápida #${idx + 1}:`, itemErr);
+
                         if (activeEngine === 'paddleocr') {
-                            const results = await recognizePaddleOcrBatch(group, selectedLang);
-                            results.forEach((result, offset) => {
-                                group[offset].ficha = buildFichaFromLocalText(result.text);
-                            });
+
+                            failedHandwritingCount++;
+
+                            const previousFicha = item.ficha || createEmptyFichaState();
+
+                            item.ficha = { ...previousFicha, extractedText: '', inscripcionCompleta: '', isCompleted: false };
+
                         } else {
-                            const item = group[0];
-                            try {
-                                const result = await processSingleLapidaItem(item, selectedLang);
-                                item.ficha = result.ficha;
-                            } catch (itemErr) {
-                                console.warn(`No se pudo completar el OCR de la lápida #${startIndex + 1}:`, itemErr);
-                                const fallbackText = await recognizeWithTesseractFast(item.dataUrl, selectedLang, false).catch(() => '');
-                                item.ficha = buildFichaFromLocalText(fallbackText);
-                            }
-                        }
-                    } catch (groupErr) {
-                        console.warn(`No se pudo completar el grupo OCR desde la lápida #${startIndex + 1}:`, groupErr);
-                        if (activeEngine === 'paddleocr') {
-                            failedHandwritingCount += group.length;
-                            group.forEach(item => {
-                                const previousFicha = item.ficha || createEmptyFichaState();
-                                item.ficha = { ...previousFicha, extractedText: '', inscripcionCompleta: '', isCompleted: false };
-                            });
-                        } else {
-                            const item = group[0];
+
                             const fallbackText = await recognizeWithTesseractFast(item.dataUrl, selectedLang, false).catch(() => '');
+
                             item.ficha = buildFichaFromLocalText(fallbackText);
+
                         }
+
                     }
-                    completedCount += group.length;
+
+                    completedCount++;
+
+ 
+
                     const pct = Math.round((completedCount / total) * 100);
+
                     progressBar.style.width = `${pct}%`;
+
                     progressPercent.textContent = `${pct}%`;
+
                     statusText.lastChild.textContent = ` Completadas ${completedCount} de ${total} lápidas...`;
+
                     renderBatchTray();
+
                 }
+
             }
+
+ 
 
             const workers = Array.from({ length: Math.min(concurrency, total) }, () => workerLoop());
 
@@ -4632,10 +4642,6 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
                         ocrVersion: 'PP-OCRv6',
 
-                        textDetectionBatchSize: 2,
-
-                        textRecognitionBatchSize: 4,
-
                         ortOptions: {
 
                             backend: 'wasm',
@@ -4670,79 +4676,53 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
  
 
-    function paddleResultToText(result) {
-        const items = Array.isArray(result?.items) ? result.items : [];
-        const lines = items
-            .map(item => ({
-                text: String(item?.text || '').trim(),
-                top: Math.min(...(item?.poly || []).map(point => Array.isArray(point) ? Number(point[1]) : Number(point?.y)).filter(Number.isFinite))
-            }))
-            .filter(item => item.text)
-            .sort((a, b) => (Number.isFinite(a.top) ? a.top : 0) - (Number.isFinite(b.top) ? b.top : 0));
-        return lines.map(item => item.text).join('\n').trim();
-    }
-
-    async function loadPaddleImage(imageDataUrl) {
-        return await new Promise((resolve, reject) => {
-            const element = new Image();
-            element.onload = () => resolve(element);
-            element.onerror = () => reject(new Error('No se pudo preparar una imagen para PaddleOCR.'));
-            element.src = imageDataUrl;
-        });
-    }
-
-    async function recognizePaddleOcrBatch(items, langCode = 'spa') {
-        const startedAt = performance.now();
-        const ocr = await getPaddleOcrEngine(langCode);
-        const initializedAt = performance.now();
-        const images = await Promise.all(items.map(async item => {
-            const prepared = await prepareFastImageDataUrl(item.dataUrl, {
-                brightness: item.brightness ?? 100,
-                contrast: item.contrast ?? 100,
-                rotation: item.rotation ?? 0,
-                maxDimension: 2200,
-                applyAdaptivePreprocess: false
-            });
-            return await loadPaddleImage(prepared.dataUrl);
-        }));
-        const predictStartedAt = performance.now();
-        const results = await ocr.predict(images);
-        const predictEndedAt = performance.now();
-        if (!Array.isArray(results) || results.length !== items.length) {
-            throw new Error('PaddleOCR no devolvió un resultado por cada fotografía del grupo.');
-        }
-        const metrics = results[0]?.metrics || {};
-        console.info('[LAPIS][PaddleOCR] Grupo procesado', {
-            images: items.length,
-            engineReadyMs: Math.round(initializedAt - startedAt),
-            imagePreparationMs: Math.round(predictStartedAt - initializedAt),
-            predictWallMs: Math.round(predictEndedAt - predictStartedAt),
-            sdkTotalMs: metrics.totalMs ?? null,
-            detectionMs: metrics.detMs ?? null,
-            recognitionMs: metrics.recMs ?? null,
-            detectedBoxes: metrics.detectedBoxes ?? null,
-            recognizedCount: metrics.recognizedCount ?? null
-        });
-        return results.map(result => ({ text: paddleResultToText(result), metrics: result?.metrics || null }));
-    }
-
     async function recognizeWithPaddleOcr(imageDataUrl, langCode = 'spa', updateProgress = false) {
+
         if (updateProgress) statusText.lastChild.textContent = ' Cargando OCR local para cursiva...';
+
         const ocr = await getPaddleOcrEngine(langCode);
-        const image = await loadPaddleImage(imageDataUrl);
-        if (updateProgress) statusText.lastChild.textContent = ' Leyendo las líneas visibles de la imagen...';
-        const startedAt = performance.now();
-        const [result] = await ocr.predict(image);
-        console.info('[LAPIS][PaddleOCR] Lectura individual', {
-            wallMs: Math.round(performance.now() - startedAt),
-            sdkTotalMs: result?.metrics?.totalMs ?? null,
-            detectionMs: result?.metrics?.detMs ?? null,
-            recognitionMs: result?.metrics?.recMs ?? null,
-            detectedBoxes: result?.metrics?.detectedBoxes ?? null,
-            recognizedCount: result?.metrics?.recognizedCount ?? null
+
+        const image = await new Promise((resolve, reject) => {
+
+            const element = new Image();
+
+            element.onload = () => resolve(element);
+
+            element.onerror = () => reject(new Error('No se pudo preparar la imagen para el OCR local.'));
+
+            element.src = imageDataUrl;
+
         });
-        return paddleResultToText(result);
+
+ 
+
+        if (updateProgress) statusText.lastChild.textContent = ' Leyendo las líneas visibles de la imagen...';
+
+        const [result] = await ocr.predict(image);
+
+        const items = Array.isArray(result?.items) ? result.items : [];
+
+        const lines = items
+
+            .map(item => ({
+
+                text: String(item?.text || '').trim(),
+
+                top: Math.min(...(item?.poly || []).map(point => Array.isArray(point) ? Number(point[1]) : Number(point?.y)).filter(Number.isFinite))
+
+            }))
+
+            .filter(item => item.text)
+
+            .sort((a, b) => (Number.isFinite(a.top) ? a.top : 0) - (Number.isFinite(b.top) ? b.top : 0));
+
+ 
+
+        return lines.map(item => item.text).join('\n').trim();
+
     }
+
+ 
 
     // Procesa un elemento individual del lote (usado tanto por individual como por lote paralelo)
 
