@@ -2938,7 +2938,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
             }
         }
 
-        return people.length >= 2 ? people : [];
+        return people.length >= 2 || (people.length === 1 && people[0].es_nn === true) ? people : [];
     }
 
     function buildFichaFromLocalText(rawText) {
@@ -2959,7 +2959,8 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
         // Priorizar múltiples registros solo cuando cada persona tiene un patrón explícito.
         const multiplePeople = extractMultiplePeopleFromLocalText(inscriptionText);
-        if (multiplePeople.length >= 2) {
+        // Un único N.N. explícito también debe convertirse en un registro estructurado.
+        if (multiplePeople.length >= 2 || (multiplePeople.length === 1 && multiplePeople[0].es_nn === true)) {
             ficha.peopleRecords = multiplePeople;
             ficha.estado = 'Legible';
             ficha.inscripcionCompleta = inscriptionText;
@@ -4704,17 +4705,19 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
         const lines = items
 
-            .map(item => ({
-
-                text: String(item?.text || '').trim(),
-
-                top: Math.min(...(item?.poly || []).map(point => Array.isArray(point) ? Number(point[1]) : Number(point?.y)).filter(Number.isFinite))
-
-            }))
-
+            .map(item => {
+                const points = Array.isArray(item?.poly) ? item.poly : [];
+                const ys = points.map(point => Array.isArray(point) ? Number(point[1]) : Number(point?.y)).filter(Number.isFinite);
+                const xs = points.map(point => Array.isArray(point) ? Number(point[0]) : Number(point?.x)).filter(Number.isFinite);
+                return {
+                    text: String(item?.text || '').trim(),
+                    top: ys.length ? Math.min(...ys) : Number.POSITIVE_INFINITY,
+                    left: xs.length ? Math.min(...xs) : Number.POSITIVE_INFINITY
+                };
+            })
             .filter(item => item.text)
-
-            .sort((a, b) => (Number.isFinite(a.top) ? a.top : 0) - (Number.isFinite(b.top) ? b.top : 0));
+            // Orden de lectura: arriba-abajo y, a igual altura, izquierda-derecha.
+            .sort((a, b) => (a.top - b.top) || (a.left - b.left));
 
  
 
