@@ -2413,7 +2413,9 @@ const fieldIdentificadorComplementario =
 
     btnEngineHandwriting.addEventListener('click', () => setEngine('paddleocr'));
 
-    setEngine('paddleocr');
+    // Si ya hay una clave Gemini configurada, usar reconocimiento multimodal
+    // como motor predeterminado; conservar PaddleOCR como alternativa local.
+    setEngine(getGeminiApiKey() ? 'gemini' : 'paddleocr');
 
     extractedText.addEventListener('input', updateWordCount);
 
@@ -3167,19 +3169,23 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
         if (Array.isArray(parsed.personas) && parsed.personas.length > 0) {
 
-            base.peopleRecords = parsed.personas.map(person => ({
+            base.peopleRecords = parsed.personas.map(person => {
+                const rawName = String(person.nombre || '').trim();
+                const esNN = person.esNN === true ||
+                    /^N\s*\.?\s*N\s*\.?(?:\s+(?:HOMBRE|MASCULINO|MUJER|FEMENINO))?$/i.test(rawName);
 
-                nombre: person.nombre || '',
-
-                nacimiento: person.nacimiento || '',
-
-                fallecimiento: person.fallecimiento || '',
-
-                edad: person.edad || '',
-
-                dedicatoria: person.dedicatoria || ''
-
-            }));
+                return {
+                    nombre: esNN ? 'N.N.' : rawName,
+                    es_nn: esNN,
+                    identificador_complementario: esNN
+                        ? (String(person.identificadorComplementario || '').trim() || null)
+                        : null,
+                    nacimiento: String(person.nacimiento || '').trim(),
+                    fallecimiento: String(person.fallecimiento || '').trim(),
+                    edad: String(person.edad || '').trim(),
+                    dedicatoria: String(person.dedicatoria || '').trim()
+                };
+            });
 
         }
 
@@ -4367,11 +4373,23 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
  
 
-        // Modelos vigentes recomendados por Google AI Studio con respaldo automático
+        // Gemini 3.8 Flash es el modelo estable para la API Developer actual.
+        const candidateModels = ['gemini-3.8-flash'];
 
-        const candidateModels = ['gemini-3.8-flash', 'gemini-3-flash-preview', 'gemini-2.5-pro'];
+        const prompt = `Actúa como transcriptor documental especializado en inscripciones funerarias. Lee la fotografía completa en ${targetLanguage}, respetando el orden y los saltos de línea. Transcribe literalmente lo visible: nombres completos, nombres parcialmente legibles, fechas, edades, dedicatorias, seriales y códigos impresos o superpuestos.
 
-        const prompt = `Lee el texto visible de la lapida en ${targetLanguage}, incluyendo letra cursiva, fechas, dedicatorias y marcas de agua como #FILA/0 #P0 G0 o ##FIL=2 #GAL=1 #PA=29. Guarda los codigos de marca de agua en codigoOriginal; excluye fecha y direccion superpuestas de inscripcionCompleta. Si, despues de separar marca de agua, fecha y direccion, solo queda una L independiente (aunque haya un numero de lapida), usa estado="Libre". No marques como libre una letra L que aparezca dentro de un nombre o dedicatoria. Devuelve JSON con la transcripcion completa y los campos estructurados para Excel.`;
+REGLAS DE EXACTITUD:
+- No inventes, completes ni corrijas apellidos, fechas, números o palabras que no sean legibles. Si un fragmento no puede leerse, conserva el fragmento reconocible y marca la duda en la transcripción con [ilegible].
+- No confundas una inicial, una letra dentro de un nombre ni parte de una dedicatoria con una marca de bóveda libre.
+- Solo usa estado="Libre" cuando exista una L independiente que identifique claramente la bóveda como libre, después de separar los códigos de ubicación y demás texto.
+- Extrae códigos como #FILA/0 #P0 G0 o ##FIL=2 #GAL=1 #PA=29 en codigoOriginal, no como nombre ni como observación.
+- Registra TODAS las personas visibles, una por objeto en personas. No unas dos personas en un solo nombre.
+- Cuando la inscripción indique explícitamente N.N., N N, NN o "no identificado", devuelve nombre="N.N." y esNN=true. Si aparece un identificador complementario junto al N.N., cópialo exactamente en identificadorComplementario; si no existe o no se lee, déjalo vacío. No clasifiques como N.N. a una persona identificada.
+- Conserva los nombres incompletos como aparecen; no los conviertas en N.N.
+- Usa cadenas vacías para los campos que no aparezcan. No deduzcas fechas de nacimiento o fallecimiento a partir de una edad.
+- Usa estado="Parcialmente legible" si hay información importante que no puede leerse con seguridad.
+
+Devuelve únicamente el objeto JSON solicitado, con la transcripción íntegra y los campos estructurados.`;
 
  
 
@@ -4433,6 +4451,10 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
                                     nombre: { type: "STRING" },
 
+                                    esNN: { type: "BOOLEAN" },
+
+                                    identificadorComplementario: { type: "STRING" },
+
                                     nacimiento: { type: "STRING" },
 
                                     fallecimiento: { type: "STRING" },
@@ -4443,7 +4465,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
                                 },
 
-                                required: ["nombre", "nacimiento", "fallecimiento", "edad", "dedicatoria"]
+                                required: ["nombre", "esNN", "identificadorComplementario", "nacimiento", "fallecimiento", "edad", "dedicatoria"]
 
                             }
 
@@ -4475,7 +4497,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
             const controller = new AbortController();
 
-            const timeoutId = setTimeout(() => controller.abort(), 18000);
+            const timeoutId = setTimeout(() => controller.abort(), 30000);
 
  
 
@@ -4521,7 +4543,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
                 if (fetchErr.name === 'AbortError') {
 
-                    throw new Error('Tiempo de espera agotado (18s). Revisa tu conexión.');
+                    throw new Error('Gemini tardó más de 30 segundos. Comprueba tu conexión o vuelve a intentar con una foto más nítida.');
 
                 }
 
@@ -4651,7 +4673,9 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
                             wasmPaths: 'https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/',
 
-                            numThreads: 1,
+                            numThreads: window.crossOriginIsolated
+                                ? Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 2) - 1))
+                                : 1,
 
                             simd: true
 
@@ -4745,7 +4769,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
                 rotation: item.rotation ?? 0,
 
-                maxDimension: 960,
+                maxDimension: 1536,
 
                 applyAdaptivePreprocess: false
 
@@ -4763,7 +4787,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
                 rotation: item.rotation ?? 0,
 
-                maxDimension: 2200,
+                maxDimension: 1800,
 
                 applyAdaptivePreprocess: false
 
@@ -4875,7 +4899,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
                     rotation: imgRotation,
 
-                    maxDimension: 960,
+                    maxDimension: 1536,
 
                     applyAdaptivePreprocess: false
 
@@ -4923,7 +4947,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
                     rotation: imgRotation,
 
-                    maxDimension: 2200,
+                    maxDimension: 1800,
 
                     applyAdaptivePreprocess: false
 
