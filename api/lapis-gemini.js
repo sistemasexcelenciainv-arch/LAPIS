@@ -1,6 +1,6 @@
 // Vercel Serverless Function: Gemini opcional para LAPIS.
 // La clave se mantiene exclusivamente en variables de entorno del servidor.
-export default async function handler(req, res) {
+module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store, max-age=0');
 
   if (req.method !== 'POST') {
@@ -15,7 +15,11 @@ export default async function handler(req, res) {
     });
   }
 
-  const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
+  let body = req.body || {};
+  if (typeof body === 'string') {
+    try { body = JSON.parse(body); }
+    catch { return res.status(400).json({ error: 'El cuerpo de la solicitud no es JSON válido.' }); }
+  }
   const imageDataUrl = String(body.imageDataUrl || '');
   const mimeType = String(body.mimeType || 'image/jpeg').toLowerCase();
   const language = String(body.language || 'spa');
