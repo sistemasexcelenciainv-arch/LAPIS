@@ -35,9 +35,9 @@ document.addEventListener('DOMContentLoaded', () => {
         btnEngineHandwriting = document.createElement('button');
         btnEngineHandwriting.id = 'btnEngineHandwriting';
         btnEngineHandwriting.type = 'button';
-        btnEngineHandwriting.dataset.engine = 'paddleocr';
+        btnEngineHandwriting.dataset.engine = 'hybrid';
         btnEngineHandwriting.className = btnEngineClassic?.className || 'engine-tab py-2 px-3 rounded-xl text-xs font-medium text-slate-600 hover:text-slate-900 transition-all flex items-center justify-center gap-1.5 cursor-pointer';
-        btnEngineHandwriting.textContent = 'Cursiva local';
+        btnEngineHandwriting.textContent = 'Híbrido (recomendado)';
         btnEngineAI.parentElement.appendChild(btnEngineHandwriting);
     }
 
@@ -113,7 +113,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let isScanning = false;
     let isSpeaking = false;
     let isPaused = false;
-    let activeEngine = 'paddleocr';
+    let activeEngine = 'hybrid';
 
     // Worker persistente de Tesseract para evitar recargar diccionario en cada foto
     let cachedTesseractWorker = null;
@@ -142,47 +142,32 @@ document.addEventListener('DOMContentLoaded', () => {
     ];
     let activePersonIndex = 0;
 
-    // --- GESTIÓN DE CLAVE API PERSONAL DE GEMINI ---
+    // --- CONFIGURACIÓN SEGURA DE GEMINI EN SERVIDOR ---
+    // Compatibilidad: elimina cualquier clave antigua que hubiera quedado en localStorage.
     const API_KEY_STORAGE = 'gemini_personal_api_key';
-    function getGeminiApiKey() {
-        return (localStorage.getItem(API_KEY_STORAGE) || '').trim();
-    }
+    localStorage.removeItem(API_KEY_STORAGE);
+    function getGeminiApiKey() { return ''; }
 
     function refreshApiKeyButtonUI() {
-        const saved = getGeminiApiKey();
-        if (saved) {
-            apiKeyBtnLabel.textContent = 'API Gemini Activa';
-            btnOpenApiKeyModal.className = 'inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-emerald-800 bg-emerald-100/90 hover:bg-emerald-200/80 border border-emerald-300 px-3.5 py-2 rounded-xl transition-all active:scale-95 cursor-pointer';
-        } else {
-            apiKeyBtnLabel.textContent = 'Clave API Gemini';
-            btnOpenApiKeyModal.className = 'inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-amber-900 bg-amber-100/90 hover:bg-amber-200/80 border border-amber-300 px-3.5 py-2 rounded-xl transition-all active:scale-95 cursor-pointer';
-        }
+        apiKeyBtnLabel.textContent = 'Gemini servidor';
+        btnOpenApiKeyModal.className = 'inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-emerald-800 bg-emerald-100/90 hover:bg-emerald-200/80 border border-emerald-300 px-3.5 py-2 rounded-xl transition-all active:scale-95 cursor-pointer';
     }
 
     btnOpenApiKeyModal.addEventListener('click', () => {
-        personalApiKeyInput.value = getGeminiApiKey();
+        personalApiKeyInput.value = '';
         apiKeyModal.classList.remove('hidden');
     });
     [btnCloseApiKeyModal, btnCancelApiKey].forEach(el => {
         el.addEventListener('click', () => apiKeyModal.classList.add('hidden'));
     });
     btnSaveApiKey.addEventListener('click', () => {
-        const val = personalApiKeyInput.value.trim();
-        if (!val) {
-            showToast('Ingresa una clave API válida o pulsa "Borrar clave".', 'error');
-            return;
-        }
-        localStorage.setItem(API_KEY_STORAGE, val);
-        refreshApiKeyButtonUI();
         apiKeyModal.classList.add('hidden');
-        showToast('Clave API personal guardada. Escaneo rápido activado.', 'success');
+        showToast('La clave se configura de forma segura en Vercel como GEMINI_API_KEY.', 'info');
     });
     btnRemoveApiKey.addEventListener('click', () => {
-        localStorage.removeItem(API_KEY_STORAGE);
         personalApiKeyInput.value = '';
-        refreshApiKeyButtonUI();
         apiKeyModal.classList.add('hidden');
-        showToast('Clave API personal eliminada.', 'info');
+        showToast('No hay claves guardadas en este navegador.', 'info');
     });
     refreshApiKeyButtonUI();
 
@@ -508,13 +493,6 @@ document.addEventListener('DOMContentLoaded', () => {
     btnScanAllBatch.addEventListener('click', async () => {
         if (isScanning || lapidasBatch.length === 0) return;
 
-        const apiKey = activeEngine === 'gemini' ? getGeminiApiKey() : '';
-        if (activeEngine === 'gemini' && !apiKey) {
-            showToast('Configura primero tu "Clave API Gemini" arriba para escanear el lote.', 'error');
-            apiKeyModal.classList.remove('hidden');
-            return;
-        }
-
         saveActiveLapidaState();
         isScanning = true;
         btnScanNow.disabled = true;
@@ -695,7 +673,7 @@ document.addEventListener('DOMContentLoaded', () => {
         [
             [btnEngineAI, 'gemini'],
             [btnEngineClassic, 'tesseract'],
-            [btnEngineHandwriting, 'paddleocr']
+            [btnEngineHandwriting, 'hybrid']
         ].forEach(([button, engineName]) => {
             button.className = engine === engineName ? selectedClass : idleClass;
         });
@@ -703,11 +681,13 @@ document.addEventListener('DOMContentLoaded', () => {
         const readyMessages = {
             gemini: 'Gemini multimodal listo. La imagen se envía a Gemini para su lectura.',
             tesseract: 'OCR clásico local listo.',
+            hybrid: 'Motor híbrido listo: OCR local primero y Gemini solo si la lectura es difícil.',
             paddleocr: 'OCR español para cursiva listo. La lectura se procesa en este navegador.'
         };
         const helpMessages = {
-            gemini: 'Gemini necesita una clave API y recibe la imagen para analizarla.',
+            gemini: 'La interpretación avanzada se ejecuta en el servidor si está configurada.',
             tesseract: 'Procesamiento local; funciona mejor con texto impreso.',
+            hybrid: 'Procesa primero en local. Gemini es opcional y requiere GEMINI_API_KEY configurada en Vercel.',
             paddleocr: 'La primera vez descarga el modelo. La imagen se procesa en este navegador y no requiere clave de Gemini.'
         };
         if (liveBadge) liveBadge.textContent = readyMessages[engine] || readyMessages.paddleocr;
@@ -729,8 +709,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     btnEngineAI.addEventListener('click', () => setEngine('gemini'));
     btnEngineClassic.addEventListener('click', () => setEngine('tesseract'));
-    btnEngineHandwriting.addEventListener('click', () => setEngine('paddleocr'));
-    setEngine('paddleocr');
+    btnEngineHandwriting.addEventListener('click', () => setEngine('hybrid'));
+    setEngine('hybrid');
     extractedText.addEventListener('input', updateWordCount);
 
     // --- GESTIÓN DE LA FICHA INDIVIDUAL (DATOS PARA EXCEL) ---
@@ -1539,111 +1519,20 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // --- MOTOR 1 ULTRARRÁPIDO: LECTURA + ESTRUCTURACIÓN CON TIMEOUT DE 18S ---
-    async function extractAndFillWithGeminiSingleCall(fastImgObj, langCode, apiKey) {
-        const langMap = {
-            spa: 'español',
-            eng: 'inglés',
-            fra: 'francés',
-            por: 'portugués'
-        };
-        const targetLanguage = langMap[langCode] || 'español';
-        const base64Data = fastImgObj.dataUrl.split(',')[1];
-
-        // Modelos vigentes recomendados por Google AI Studio con respaldo automático
-        const candidateModels = ['gemini-3.8-flash', 'gemini-3-flash-preview', 'gemini-2.5-pro'];
-        const prompt = `Lee el texto visible de la lapida en ${targetLanguage}, incluyendo letra cursiva, fechas, dedicatorias y marcas de agua como #FILA/0 #P0 G0 o ##FIL=2 #GAL=1 #PA=29. Guarda los codigos de marca de agua en codigoOriginal; excluye fecha y direccion superpuestas de inscripcionCompleta. Si, despues de separar marca de agua, fecha y direccion, solo queda una L independiente (aunque haya un numero de lapida), usa estado="Libre". No marques como libre una letra L que aparezca dentro de un nombre o dedicatoria. Devuelve JSON con la transcripcion completa y los campos estructurados para Excel.`;
-
-        const payload = {
-            contents: [{
-                role: "user",
-                parts: [
-                    { text: prompt },
-                    {
-                        inlineData: {
-                            mimeType: fastImgObj.mimeType,
-                            data: base64Data
-                        }
-                    }
-                ]
-            }],
-            generationConfig: {
-                temperature: 0.1,
-                responseMimeType: "application/json",
-                responseSchema: {
-                    type: "OBJECT",
-                    properties: {
-                        textoTranscrito: { type: "STRING" },
-                        codigoOriginal: { type: "STRING" },
-                        serialManual: { type: "STRING" },
-                        estado: { type: "STRING" },
-                        personas: {
-                            type: "ARRAY",
-                            items: {
-                                type: "OBJECT",
-                                properties: {
-                                    nombre: { type: "STRING" },
-                                    nacimiento: { type: "STRING" },
-                                    fallecimiento: { type: "STRING" },
-                                    edad: { type: "STRING" },
-                                    dedicatoria: { type: "STRING" }
-                                },
-                                required: ["nombre", "nacimiento", "fallecimiento", "edad", "dedicatoria"]
-                            }
-                        },
-                        inscripcionCompleta: { type: "STRING" }
-                    },
-                    required: ["textoTranscrito", "codigoOriginal", "serialManual", "estado", "personas", "inscripcionCompleta"]
-                }
-            }
-        };
-
-        let response = null;
-        let lastApiError = '';
-
-        for (const modelName of candidateModels) {
-            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 18000);
-
-            try {
-                const res = await fetch(apiUrl, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload),
-                    signal: controller.signal
-                });
-
-                if (res.ok) {
-                    response = res;
-                    break;
-                }
-
-                const errData = await res.json().catch(() => ({}));
-                lastApiError = errData?.error?.message || `HTTP ${res.status}`;
-                // Si el modelo devuelve 404 (no disponible), intenta el siguiente modelo automáticamente
-                if (res.status !== 404) {
-                    throw new Error(lastApiError);
-                }
-            } catch (fetchErr) {
-                if (fetchErr.name === 'AbortError') {
-                    throw new Error('Tiempo de espera agotado (18s). Revisa tu conexión.');
-                }
-                if (!lastApiError.includes('404') && !fetchErr.message.includes('no longer available')) {
-                    throw fetchErr;
-                }
-            } finally {
-                clearTimeout(timeoutId);
-            }
+    async function extractAndFillWithGeminiSingleCall(fastImgObj, langCode) {
+        const response = await fetch('/api/lapis-gemini', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ imageDataUrl: fastImgObj.dataUrl, mimeType: fastImgObj.mimeType, language: langCode })
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            const error = new Error(payload.error || `Servicio Gemini no disponible (HTTP ${response.status}).`);
+            error.status = response.status;
+            throw error;
         }
-
-        if (!response || !response.ok) {
-            throw new Error(lastApiError || 'No se pudo conectar con los modelos de Gemini.');
-        }
-
-        const result = await response.json();
-        const jsonStr = result?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-        const parsed = JSON.parse(jsonStr);
-        const text = (parsed.textoTranscrito || '').trim();
+        const parsed = payload.result || payload;
+        const text = String(parsed.textoTranscrito || '').trim();
         const ficha = buildFichaFromGeminiObject(parsed, text);
         ficha.extractedText = text;
         return { text, ficha };
@@ -1729,53 +1618,117 @@ document.addEventListener('DOMContentLoaded', () => {
         return lines.map(item => item.text).join('\n').trim();
     }
 
+    // --- MOTOR HÍBRIDO: OCR LOCAL PRIMERO, GEMINI SOLO SI HACE FALTA ---
+    let geminiServerUnavailable = false;
+
+    function scoreLocalOCRText(rawText) {
+        const text = String(rawText || '').trim();
+        if (!text) return 0;
+        const words = text.split(/\s+/).filter(Boolean);
+        const alphaWords = words.filter(word => /[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{3,}/.test(word));
+        const parsedFicha = buildFichaFromLocalText(text);
+        const firstPerson = parsedFicha.peopleRecords?.[0] || {};
+        const nameWords = String(firstPerson.nombre || '').trim().split(/\s+/).filter(Boolean);
+        const dateCount = [firstPerson.nacimiento, firstPerson.fallecimiento].filter(Boolean).length;
+        let score = Math.min(18, alphaWords.length * 2);
+        if (text.length >= 35) score += 8;
+        if (text.length >= 90) score += 5;
+        if (nameWords.length >= 2) score += 22;
+        else if (nameWords.length === 1 && String(firstPerson.nombre).length >= 5) score += 8;
+        else score -= 18;
+        if (dateCount === 2) score += 22;
+        else if (dateCount === 1) score += 9;
+        if (/#\s*(?:FIL|FILA|GAL|GA|PA)\s*[=:]?\s*\d+/i.test(text)) score += 8;
+        if (/\bN\s*\.?\s*N\s*\.?\b|NO IDENTIFICAD[OA]/i.test(text)) score += 12;
+        if (/duerme|siempre|recuerdo|familia|descansa|alma|hijo|querido|paz/i.test(firstPerson.nombre || '')) score -= 25;
+        if (alphaWords.length < 2) score -= 15;
+        return Math.max(0, Math.min(100, score));
+    }
+
+    function combineOCRTexts(primary, secondary) {
+        const lines = [];
+        const seen = new Set();
+        [primary, secondary].forEach(source => String(source || '').split(/\r?\n/).forEach(line => {
+            const clean = line.trim();
+            const key = clean.toLocaleLowerCase('es').replace(/[^\p{L}\p{N}]+/gu, '');
+            if (clean && key && !seen.has(key)) { seen.add(key); lines.push(clean); }
+        }));
+        return lines.join('\n');
+    }
+
+    async function runHybridOCR(imageSrc, adjustments, langCode, updateProgress = true) {
+        const baseOptions = {
+            brightness: adjustments.brightness ?? 100,
+            contrast: adjustments.contrast ?? 100,
+            rotation: adjustments.rotation ?? 0,
+            maxDimension: 1600,
+            applyAdaptivePreprocess: false
+        };
+        if (updateProgress) statusText.lastChild.textContent = ' Ejecutando OCR local optimizado...';
+        const paddleImage = await prepareFastImageDataUrl(imageSrc, baseOptions);
+        let bestText = await recognizeWithPaddleOcr(paddleImage.dataUrl, langCode, updateProgress);
+        let bestScore = scoreLocalOCRText(bestText);
+
+        // Segunda lectura local selectiva: Tesseract solo si Paddle devuelve poco texto.
+        if (bestScore < 62) {
+            if (updateProgress) statusText.lastChild.textContent = ' Complementando lectura con OCR clásico...';
+            const classicImage = await prepareFastImageDataUrl(imageSrc, {
+                ...baseOptions, maxDimension: 1250, applyAdaptivePreprocess: true
+            });
+            const classicText = await recognizeWithTesseractFast(classicImage.dataUrl, langCode, false);
+            const combined = combineOCRTexts(bestText, classicText);
+            const combinedScore = scoreLocalOCRText(combined);
+            if (combinedScore > bestScore) { bestText = combined; bestScore = combinedScore; }
+        }
+
+        let ficha = buildFichaFromLocalText(bestText);
+        let source = 'OCR local';
+        // Gemini solo interviene con lectura débil. Si el endpoint no está configurado/falla,
+        // se conserva el resultado local y el escaneo nunca se bloquea.
+        if (bestScore < 58 && !geminiServerUnavailable) {
+            try {
+                if (updateProgress) statusText.lastChild.textContent = ' Lectura difícil: solicitando apoyo inteligente...';
+                const aiImage = await prepareFastImageDataUrl(imageSrc, {
+                    brightness: adjustments.brightness ?? 100,
+                    contrast: adjustments.contrast ?? 100,
+                    rotation: adjustments.rotation ?? 0,
+                    maxDimension: 1280,
+                    applyAdaptivePreprocess: false
+                });
+                const aiResult = await extractAndFillWithGeminiSingleCall(aiImage, langCode);
+                if (aiResult.text && scoreLocalOCRText(aiResult.text) >= bestScore) {
+                    bestText = aiResult.text; ficha = aiResult.ficha; source = 'OCR local + Gemini';
+                }
+            } catch (error) {
+                if ([400, 404, 429, 502, 503].includes(error.status)) geminiServerUnavailable = true;
+                console.warn('[LAPIS] Gemini opcional no disponible; se conserva OCR local:', error);
+            }
+        }
+        ficha.extractedText = bestText;
+        return { text: bestText, ficha, score: bestScore, source };
+    }
+
     // Procesa un elemento individual del lote (usado tanto por individual como por lote paralelo)
     async function processSingleLapidaItem(item, selectedLang) {
-        const apiKey = activeEngine === 'gemini' ? getGeminiApiKey() : '';
-        if (activeEngine === 'gemini' && apiKey) {
-            const fastImg = await prepareFastImageDataUrl(item.dataUrl, {
-                brightness: item.brightness ?? 100,
-                contrast: item.contrast ?? 100,
-                rotation: item.rotation ?? 0,
-                maxDimension: 960,
-                applyAdaptivePreprocess: false
-            });
-            return await extractAndFillWithGeminiSingleCall(fastImg, selectedLang, apiKey);
-        } else if (activeEngine === 'paddleocr') {
-            const handwritingImage = await prepareFastImageDataUrl(item.dataUrl, {
-                brightness: item.brightness ?? 100,
-                contrast: item.contrast ?? 100,
-                rotation: item.rotation ?? 0,
-                maxDimension: 2200,
-                applyAdaptivePreprocess: false
-            });
+        const adjustments = { brightness: item.brightness ?? 100, contrast: item.contrast ?? 100, rotation: item.rotation ?? 0 };
+        if (activeEngine === 'hybrid') return await runHybridOCR(item.dataUrl, adjustments, selectedLang, false);
+        if (activeEngine === 'gemini') {
+            const fastImg = await prepareFastImageDataUrl(item.dataUrl, { ...adjustments, maxDimension: 1280, applyAdaptivePreprocess: false });
+            return await extractAndFillWithGeminiSingleCall(fastImg, selectedLang);
+        }
+        if (activeEngine === 'paddleocr') {
+            const handwritingImage = await prepareFastImageDataUrl(item.dataUrl, { ...adjustments, maxDimension: 1600, applyAdaptivePreprocess: false });
             const text = await recognizeWithPaddleOcr(handwritingImage.dataUrl, selectedLang);
             return { text, ficha: buildFichaFromLocalText(text) };
-        } else {
-            const adaptiveImg = await prepareFastImageDataUrl(item.dataUrl, {
-                brightness: item.brightness ?? 100,
-                contrast: item.contrast ?? 100,
-                rotation: item.rotation ?? 0,
-                maxDimension: 1280,
-                applyAdaptivePreprocess: true
-            });
-            const text = await recognizeWithTesseractFast(adaptiveImg.dataUrl, selectedLang, false);
-            const ficha = buildFichaFromLocalText(text);
-            return { text, ficha };
         }
+        const adaptiveImg = await prepareFastImageDataUrl(item.dataUrl, { ...adjustments, maxDimension: 1250, applyAdaptivePreprocess: true });
+        const text = await recognizeWithTesseractFast(adaptiveImg.dataUrl, selectedLang, false);
+        return { text, ficha: buildFichaFromLocalText(text) };
     }
 
     // --- ORQUESTADOR DE RECONOCIMIENTO ÓPTICO INDIVIDUAL ---
     async function runOCRProcess() {
         if (!currentImageSource || isScanning) return;
-
-        const apiKey = activeEngine === 'gemini' ? getGeminiApiKey() : '';
-        if (activeEngine === 'gemini' && !apiKey) {
-            showToast('Falta tu Clave API de Gemini: pégala en el botón verde superior para leer cursiva.', 'error');
-            liveBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Configura tu Clave API Gemini arriba para activar IA';
-            apiKeyModal.classList.remove('hidden');
-            return;
-        }
 
         isScanning = true;
         stopSpeech();
@@ -1789,38 +1742,36 @@ document.addEventListener('DOMContentLoaded', () => {
         statusText.lastChild.textContent = ' Optimizando imagen...';
         liveBadge.textContent = activeEngine === 'gemini'
             ? 'Gemini multimodal analizando la imagen...'
-            : activeEngine === 'paddleocr'
-                ? 'OCR español local leyendo la imagen...'
-                : 'OCR clásico local procesando la imagen...';
+            : activeEngine === 'hybrid'
+                ? 'OCR local primero; Gemini solo si hace falta...'
+                : activeEngine === 'paddleocr'
+                    ? 'OCR español local leyendo la imagen...'
+                    : 'OCR clásico local procesando la imagen...';
 
         try {
             let finalExtracted = '';
             let finalFicha = null;
 
-            if (activeEngine === 'gemini') {
+            if (activeEngine === 'hybrid') {
+                const result = await runHybridOCR(currentImageSource, {
+                    brightness: imgBrightness, contrast: imgContrast, rotation: imgRotation
+                }, selectedLang, true);
+                finalExtracted = result.text;
+                finalFicha = result.ficha;
+                liveBadge.textContent = `${result.source} · confianza heurística ${result.score}/100`;
+                progressBar.style.width = '100%';
+                progressPercent.textContent = '100%';
+            } else if (activeEngine === 'gemini') {
                 const fastImgObj = await prepareFastImageDataUrl(currentImageSource, {
-                    brightness: imgBrightness,
-                    contrast: imgContrast,
-                    rotation: imgRotation,
-                    maxDimension: 960,
-                    applyAdaptivePreprocess: false
+                    brightness: imgBrightness, contrast: imgContrast, rotation: imgRotation,
+                    maxDimension: 1280, applyAdaptivePreprocess: false
                 });
-                progressBar.style.width = '55%';
-                progressPercent.textContent = '55%';
-                statusText.lastChild.textContent = ' Transcribiendo y rellenando ficha...';
-
-                try {
-                    const res = await extractAndFillWithGeminiSingleCall(fastImgObj, selectedLang, apiKey);
-                    finalExtracted = res.text;
-                    finalFicha = res.ficha;
-                    progressBar.style.width = '100%';
-                    progressPercent.textContent = '100%';
-                } catch (aiErr) {
-                    console.error('Error con Gemini API:', aiErr);
-                    showToast(`Aviso IA: ${aiErr.message}`, 'error');
-                    liveBadge.textContent = `Error API: ${aiErr.message.slice(0, 48)}`;
-                    return;
-                }
+                statusText.lastChild.textContent = ' Solicitando interpretación avanzada...';
+                const res = await extractAndFillWithGeminiSingleCall(fastImgObj, selectedLang);
+                finalExtracted = res.text;
+                finalFicha = res.ficha;
+                progressBar.style.width = '100%';
+                progressPercent.textContent = '100%';
             } else if (activeEngine === 'paddleocr') {
                 const handwritingImage = await prepareFastImageDataUrl(currentImageSource, {
                     brightness: imgBrightness,
