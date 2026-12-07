@@ -685,7 +685,7 @@ document.addEventListener('DOMContentLoaded', () => {
             paddleocr: 'OCR español para cursiva listo. La lectura se procesa en este navegador.'
         };
         const helpMessages = {
-            gemini: 'Gemini necesita una clave API y recibe la imagen para analizarla.',
+            gemini: 'La interpretación avanzada se ejecuta en el servidor si está configurada.',
             tesseract: 'Procesamiento local; funciona mejor con texto impreso.',
             hybrid: 'Procesa primero en local. Gemini es opcional y requiere GEMINI_API_KEY configurada en Vercel.',
             paddleocr: 'La primera vez descarga el modelo. La imagen se procesa en este navegador y no requiere clave de Gemini.'
@@ -1700,7 +1700,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     bestText = aiResult.text; ficha = aiResult.ficha; source = 'OCR local + Gemini';
                 }
             } catch (error) {
-                if ([404, 429, 503].includes(error.status)) geminiServerUnavailable = true;
+                if ([400, 404, 429, 502, 503].includes(error.status)) geminiServerUnavailable = true;
                 console.warn('[LAPIS] Gemini opcional no disponible; se conserva OCR local:', error);
             }
         }
