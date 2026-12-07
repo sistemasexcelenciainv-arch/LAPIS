@@ -75,7 +75,7 @@
                     <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>
                     </svg>
-                    <span id="apiKeyBtnLabel">Clave API Gemini</span>
+                    <span id="apiKeyBtnLabel">Gemini servidor</span>
                 </button>
                 <button id="btnLoadSample" type="button" class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-brand-700 bg-brand-50/90 hover:bg-brand-100 border border-brand-200/60 px-3.5 py-2 rounded-xl transition-all active:scale-95 cursor-pointer">
                     <svg class="w-4 h-4 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -522,7 +522,7 @@
         </div>
     </div>
 
-    <!-- Modal para configurar la Clave API Personal de Gemini -->
+    <!-- Modal informativo: configuración segura de Gemini en Vercel -->
     <div id="apiKeyModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
             <div class="flex items-center justify-between">
@@ -533,37 +533,35 @@
                         </svg>
                     </div>
                     <div>
-                        <h3 class="text-base font-bold text-slate-900">Clave API Personal de Gemini</h3>
-                        <p class="text-[11px] text-slate-500">Se guarda solo en tu navegador (localStorage)</p>
+                        <h3 class="text-base font-bold text-slate-900">Gemini · configuración segura</h3>
+                        <p class="text-[11px] text-slate-500">La clave no se almacena en el navegador</p>
                     </div>
                 </div>
                 <button id="btnCloseApiKeyModal" type="button" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg cursor-pointer">&times;</button>
             </div>
 
             <div class="text-xs text-slate-600 bg-slate-50 p-3 rounded-2xl border border-slate-200/80 space-y-1.5 leading-relaxed">
-                <p><strong>¿Cómo obtener tu clave gratis?</strong></p>
-                <ol class="list-decimal list-inside space-y-1">
-                    <li>Entra a <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-brand-600 font-semibold underline">Google AI Studio (aistudio.google.com)</a>.</li>
-                    <li>Inicia sesión con tu cuenta de Google y pulsa <strong>"Create API key"</strong>.</li>
-                    <li>Copia la clave (empieza por <code class="bg-slate-200/70 px-1 rounded">AIza...</code>) y pégala abajo.</li>
-                </ol>
+                <p><strong>Configuración del administrador</strong></p>
+                <p>La clave de Gemini debe agregarse en Vercel como variable de entorno <code class="bg-slate-200/70 px-1 rounded">GEMINI_API_KEY</code>. No la pegues aquí ni la guardes en el navegador.</p>
+                <p>Si la variable no está configurada o se agota la cuota, LAPIS continúa con el OCR local.</p>
+                <p><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-brand-600 font-semibold underline">Google AI Studio · Crear clave</a></p>
             </div>
 
-            <div>
+            <div class="hidden">
                 <label for="personalApiKeyInput" class="block text-xs font-bold text-slate-700 mb-1.5">Tu clave API (AIza...)</label>
                 <input id="personalApiKeyInput" type="password" placeholder="AIzaSy..." class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-sm text-slate-900 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-500/10 outline-none">
             </div>
 
             <div class="flex items-center justify-between gap-2 pt-2">
                 <button id="btnRemoveApiKey" type="button" class="text-xs font-semibold text-rose-600 hover:bg-rose-50 px-3 py-2 rounded-xl transition-colors cursor-pointer">
-                    Borrar clave
+                    Cerrar
                 </button>
                 <div class="flex items-center gap-2">
                     <button id="btnCancelApiKey" type="button" class="text-xs font-semibold text-slate-600 hover:bg-slate-100 px-3.5 py-2 rounded-xl transition-colors cursor-pointer">
                         Cancelar
                     </button>
                     <button id="btnSaveApiKey" type="button" class="text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl shadow-xs transition-all cursor-pointer">
-                        Guardar Clave
+                        Entendido
                     </button>
                 </div>
             </div>
