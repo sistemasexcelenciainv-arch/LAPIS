@@ -1624,15 +1624,23 @@ document.addEventListener('DOMContentLoaded', () => {
     function scoreLocalOCRText(rawText) {
         const text = String(rawText || '').trim();
         if (!text) return 0;
-        const words = text.split(/\s+/).filter(Boolean);
+        const words = text.split(/\\s+/).filter(Boolean);
         const alphaWords = words.filter(word => /[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{3,}/.test(word));
-        let score = Math.min(30, alphaWords.length * 3);
-        if (text.length >= 35) score += 10;
-        if (text.length >= 90) score += 8;
-        if (/\b(?:19|20)\d{2}\b/.test(text)) score += 18;
-        if (/\b\d{1,2}\s+(?:ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\b/i.test(text)) score += 12;
-        if (/#\s*(?:FIL|FILA|GAL|GA|PA)\s*[=:]?\s*\d+/i.test(text)) score += 10;
-        if (/\bN\s*\.?\s*N\s*\.?\b|NO IDENTIFICAD[OA]/i.test(text)) score += 12;
+        const parsedFicha = buildFichaFromLocalText(text);
+        const firstPerson = parsedFicha.peopleRecords?.[0] || {};
+        const nameWords = String(firstPerson.nombre || '').trim().split(/\\s+/).filter(Boolean);
+        const dateCount = [firstPerson.nacimiento, firstPerson.fallecimiento].filter(Boolean).length;
+        let score = Math.min(18, alphaWords.length * 2);
+        if (text.length >= 35) score += 8;
+        if (text.length >= 90) score += 5;
+        if (nameWords.length >= 2) score += 22;
+        else if (nameWords.length === 1 && String(firstPerson.nombre).length >= 5) score += 8;
+        else score -= 18;
+        if (dateCount === 2) score += 22;
+        else if (dateCount === 1) score += 9;
+        if (/#\\s*(?:FIL|FILA|GAL|GA|PA)\\s*[=:]?\\s*\\d+/i.test(text)) score += 8;
+        if (/\\bN\\s*\\.?\\s*N\\s*\\.?\\b|NO IDENTIFICAD[OA]/i.test(text)) score += 12;
+        if (/duerme|siempre|recuerdo|familia|descansa|alma|hijo|querido|paz/i.test(firstPerson.nombre || '')) score -= 25;
         if (alphaWords.length < 2) score -= 15;
         return Math.max(0, Math.min(100, score));
     }
