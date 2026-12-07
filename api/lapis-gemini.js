@@ -109,7 +109,7 @@ module.exports = async function handler(req, res) {
 
     let result;
     try {
-      result = JSON.parse(raw.replace(/^\`\`\`(?:json)?\s*/i, '').replace(/\s*\`\`\`$/, ''));
+      result = JSON.parse(raw);
     } catch {
       return res.status(502).json({ error: 'La respuesta de Gemini no tuvo el formato esperado.' });
     }
