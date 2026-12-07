@@ -230,8 +230,9 @@ dashboard.querySelector("#lapisOpenScanner")
 
         try {
 
-            // Ocultar el panel principal
+            // Ocultar el panel principal y liberar el scroll del overlay.
             dashboard.style.display = "none";
+            document.body.classList.remove("overflow-hidden");
 
             // Mostrar botón para regresar
             backButton.style.display = "block";
@@ -243,6 +244,7 @@ dashboard.querySelector("#lapisOpenScanner")
 
             if (!scanner) {
                 dashboard.style.display = "block";
+                document.body.classList.add("overflow-hidden");
                 backButton.style.display = "none";
 
                 alert("No se encontró el módulo del escáner.");
@@ -266,6 +268,7 @@ dashboard.querySelector("#lapisOpenScanner")
             );
 
             dashboard.style.display = "block";
+            document.body.classList.add("overflow-hidden");
             backButton.style.display = "none";
 
             alert("No fue posible abrir el escáner OCR.");
@@ -396,6 +399,7 @@ dashboard.querySelector("#lapisOpenScanner")
 
         dashboard.style.display = "block";
         backButton.style.display = "none";
+        document.body.classList.add("overflow-hidden");
 
         loadSummary();
     }
@@ -403,6 +407,7 @@ dashboard.querySelector("#lapisOpenScanner")
     function openScanner() {
         dashboard.style.display = "none";
         backButton.style.display = "block";
+        document.body.classList.remove("overflow-hidden");
 
         const scanner = document.querySelector(
             "body > div.max-w-6xl"
@@ -447,6 +452,7 @@ document.addEventListener("lapis:authenticated", function(event) {
     document.addEventListener("lapis:logout", () => {
         if (dashboard) dashboard.style.display = "none";
         if (backButton) backButton.style.display = "none";
+        document.body.classList.remove("overflow-hidden");
     });
 
 })();

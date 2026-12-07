@@ -1919,7 +1919,7 @@ if (nnEditSelect) {
         saveButton.textContent = "Guardando...";
 
         try {
-            const response = await fetch("/api/fallecido-create", {
+            const response = await fetch("/api/record-update", {
                 method: "POST",
                 credentials: "same-origin",
                 cache: "no-store",
@@ -1947,7 +1947,13 @@ if (nnEditSelect) {
     async function open() {
         createModal();
 
+        // El panel principal queda oculto mientras el módulo de bóvedas
+        // está abierto; así solo existe una zona de desplazamiento.
+        const dashboard = document.getElementById("lapisDashboard");
+        if (dashboard) dashboard.style.display = "none";
+
         modal.style.display = "block";
+        document.body.classList.add("overflow-hidden");
         hideEditor();
 
         modal.querySelector("#lvMessage").style.display = "none";
@@ -2003,6 +2009,7 @@ if (nnEditSelect) {
 
         if (dashboard) {
             dashboard.style.display = "block";
+            document.body.classList.add("overflow-hidden");
         }
 
         if (back) {

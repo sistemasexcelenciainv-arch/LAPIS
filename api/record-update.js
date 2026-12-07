@@ -69,8 +69,8 @@ module.exports = async function handler(req, res) {
         "application/json; charset=utf-8"
     );
 
-    if (req.method !== "PATCH") {
-        res.setHeader("Allow", "PATCH");
+    if (!["PATCH", "POST"].includes(req.method)) {
+        res.setHeader("Allow", "PATCH, POST");
 
         return res.status(405).json({
             error: "Método no permitido."
@@ -112,9 +112,9 @@ module.exports = async function handler(req, res) {
         });
     }
 
-    const id = validId(body.id);
+    const id = req.method === "PATCH" ? validId(body.id) : null;
 
-    if (!id) {
+    if (req.method === "PATCH" && !id) {
         return res.status(400).json({
             error: "Identificador no válido."
         });
@@ -149,6 +149,141 @@ module.exports = async function handler(req, res) {
         ) {
             return res.status(403).json({
                 error: "No tienes autorización para editar."
+            });
+        }
+
+        // =====================================
+        // CREAR FALLECIDO EN UNA BÓVEDA EXISTENTE
+        // Este flujo comparte autenticación y autorización
+        // con la edición para no crear otra función Vercel.
+        // =====================================
+        if (req.method === "POST") {
+            const sepulturaId = validId(body.sepultura_id);
+
+            if (!sepulturaId) {
+                return res.status(400).json({
+                    success: false,
+                    error: "La bóveda seleccionada no es válida."
+                });
+            }
+
+            const esNN = body.es_nn === true;
+            const nombre = esNN ? "N.N." : cleanText(body.nombre_completo);
+
+            if (!nombre || nombre.length > 250) {
+                return res.status(400).json({
+                    success: false,
+                    error: "El nombre completo es obligatorio y no debe superar 250 caracteres."
+                });
+            }
+
+            const identificador = esNN
+                ? cleanText(body.identificador_complementario)
+                : "";
+
+            if (identificador.length > 150) {
+                return res.status(400).json({
+                    success: false,
+                    error: "El identificador complementario no debe superar 150 caracteres."
+                });
+            }
+
+            const fields = [
+                "fecha_nacimiento",
+                "fecha_fallecimiento",
+                "edad_inscrita",
+                "dedicatoria"
+            ];
+
+            const values = {};
+            for (const field of fields) {
+                const value = cleanText(body[field]);
+                if (value.length > 2000) {
+                    return res.status(400).json({
+                        success: false,
+                        error: "El campo " + field + " supera el límite permitido."
+                    });
+                }
+                values[field] = value || null;
+            }
+
+            const { data: sepultura, error: vaultError } = await db
+                .from("sepulturas")
+                .select("id, estado")
+                .eq("id", sepulturaId)
+                .maybeSingle();
+
+            if (vaultError) throw vaultError;
+
+            if (!sepultura) {
+                return res.status(404).json({
+                    success: false,
+                    error: "No se encontró la bóveda seleccionada."
+                });
+            }
+
+            if (String(sepultura.estado || "").toLowerCase() === "libre") {
+                return res.status(409).json({
+                    success: false,
+                    error: "Esta bóveda está marcada como Libre. Edita primero su estado para poder asociar un fallecido."
+                });
+            }
+
+            const { count, error: countError } = await db
+                .from("fallecidos")
+                .select("id", { count: "exact", head: true })
+                .eq("sepultura_id", sepulturaId);
+
+            if (countError) throw countError;
+
+            if ((count || 0) >= 30) {
+                return res.status(409).json({
+                    success: false,
+                    error: "Esta bóveda ya alcanzó el máximo de 30 fallecidos."
+                });
+            }
+
+            const { data: registro, error: insertError } = await db
+                .from("fallecidos")
+                .insert({
+                    sepultura_id: sepulturaId,
+                    nombre_completo: esNN ? "N.N." : nombre,
+                    es_nn: esNN,
+                    identificador_complementario: esNN ? identificador || null : null,
+                    ...values
+                })
+                .select(`
+                    id,
+                    sepultura_id,
+                    nombre_completo,
+                    es_nn,
+                    identificador_complementario,
+                    fecha_nacimiento,
+                    fecha_fallecimiento,
+                    edad_inscrita,
+                    dedicatoria,
+                    creado_en,
+                    actualizado_en
+                `)
+                .single();
+
+            if (insertError) {
+                console.error("[LAPIS CREATE FALLECIDO]", insertError);
+
+                if (insertError.code === "42501") {
+                    return res.status(403).json({
+                        success: false,
+                        error: "Falta permiso INSERT en fallecidos."
+                    });
+                }
+
+                throw insertError;
+            }
+
+            return res.status(201).json({
+                success: true,
+                message: "Fallecido agregado correctamente a la bóveda.",
+                registro
             });
         }
 
