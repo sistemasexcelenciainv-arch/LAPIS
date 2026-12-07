@@ -142,47 +142,32 @@ document.addEventListener('DOMContentLoaded', () => {
     ];
     let activePersonIndex = 0;
 
-    // --- GESTIÓN DE CLAVE API PERSONAL DE GEMINI ---
+    // --- CONFIGURACIÓN SEGURA DE GEMINI EN SERVIDOR ---
+    // Compatibilidad: elimina cualquier clave antigua que hubiera quedado en localStorage.
     const API_KEY_STORAGE = 'gemini_personal_api_key';
-    function getGeminiApiKey() {
-        return (localStorage.getItem(API_KEY_STORAGE) || '').trim();
-    }
+    localStorage.removeItem(API_KEY_STORAGE);
+    function getGeminiApiKey() { return ''; }
 
     function refreshApiKeyButtonUI() {
-        const saved = getGeminiApiKey();
-        if (saved) {
-            apiKeyBtnLabel.textContent = 'API Gemini Activa';
-            btnOpenApiKeyModal.className = 'inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-emerald-800 bg-emerald-100/90 hover:bg-emerald-200/80 border border-emerald-300 px-3.5 py-2 rounded-xl transition-all active:scale-95 cursor-pointer';
-        } else {
-            apiKeyBtnLabel.textContent = 'Clave API Gemini';
-            btnOpenApiKeyModal.className = 'inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-amber-900 bg-amber-100/90 hover:bg-amber-200/80 border border-amber-300 px-3.5 py-2 rounded-xl transition-all active:scale-95 cursor-pointer';
-        }
+        apiKeyBtnLabel.textContent = 'Gemini servidor';
+        btnOpenApiKeyModal.className = 'inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-emerald-800 bg-emerald-100/90 hover:bg-emerald-200/80 border border-emerald-300 px-3.5 py-2 rounded-xl transition-all active:scale-95 cursor-pointer';
     }
 
     btnOpenApiKeyModal.addEventListener('click', () => {
-        personalApiKeyInput.value = getGeminiApiKey();
+        personalApiKeyInput.value = '';
         apiKeyModal.classList.remove('hidden');
     });
     [btnCloseApiKeyModal, btnCancelApiKey].forEach(el => {
         el.addEventListener('click', () => apiKeyModal.classList.add('hidden'));
     });
     btnSaveApiKey.addEventListener('click', () => {
-        const val = personalApiKeyInput.value.trim();
-        if (!val) {
-            showToast('Ingresa una clave API válida o pulsa "Borrar clave".', 'error');
-            return;
-        }
-        localStorage.setItem(API_KEY_STORAGE, val);
-        refreshApiKeyButtonUI();
         apiKeyModal.classList.add('hidden');
-        showToast('Clave API personal guardada. Escaneo rápido activado.', 'success');
+        showToast('La clave se configura de forma segura en Vercel como GEMINI_API_KEY.', 'info');
     });
     btnRemoveApiKey.addEventListener('click', () => {
-        localStorage.removeItem(API_KEY_STORAGE);
         personalApiKeyInput.value = '';
-        refreshApiKeyButtonUI();
         apiKeyModal.classList.add('hidden');
-        showToast('Clave API personal eliminada.', 'info');
+        showToast('No hay claves guardadas en este navegador.', 'info');
     });
     refreshApiKeyButtonUI();
 
@@ -1707,7 +1692,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     bestText = aiResult.text; ficha = aiResult.ficha; source = 'OCR local + Gemini';
                 }
             } catch (error) {
-                if ([404, 503].includes(error.status)) geminiServerUnavailable = true;
+                if ([404, 429, 503].includes(error.status)) geminiServerUnavailable = true;
                 console.warn('[LAPIS] Gemini opcional no disponible; se conserva OCR local:', error);
             }
         }
