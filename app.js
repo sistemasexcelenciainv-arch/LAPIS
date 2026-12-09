@@ -1098,7 +1098,8 @@ const fieldIdentificadorComplementario =
     let isPaused = false;
 
     const btnEngineVL = document.getElementById('btnEngineVL');
-    let activeEngine = 'paddleocr';
+    const btnEngineCloud = document.getElementById('btnEngineCloud');
+    let activeEngine = 'cloudflare';
 
     // Zoom del visualizador modal; no altera los píxeles usados por OCR ni los datos originales.
     let imageViewerZoom = 1;
@@ -1287,7 +1288,7 @@ const fieldIdentificadorComplementario =
     btnRemoveApiKey.addEventListener('click', () => {
 
         localStorage.removeItem(API_KEY_STORAGE);
-        setEngine('paddleocr');
+        setEngine('cloudflare');
 
         personalApiKeyInput.value = '';
 
@@ -2043,13 +2044,13 @@ const fieldIdentificadorComplementario =
 
                         const previous = item.ficha || {};
                         item.ficha = {...result.ficha, extractedText:result.text, codigoOriginal:result.ficha.codigoOriginal === '#FILA/0 #P0 G0' ? (previous.codigoOriginal || result.ficha.codigoOriginal) : result.ficha.codigoOriginal, serialManual:previous.serialManual || result.ficha.serialManual};
-                        if (activeEngine === 'gemini' || activeEngine === 'paddleocr' || activeEngine === 'paddlevl') focusedOcrCache.set(item,{text:result.text,ficha:JSON.parse(JSON.stringify(result.ficha))});
+                        if (activeEngine === 'gemini' || activeEngine === 'paddleocr' || activeEngine === 'paddlevl' || activeEngine === 'cloudflare') focusedOcrCache.set(item,{text:result.text,ficha:JSON.parse(JSON.stringify(result.ficha))});
 
                     } catch (itemErr) {
 
                         console.warn(`No se pudo completar el OCR de la lápida #${idx + 1}:`, itemErr);
 
-                        if (activeEngine === 'gemini' || activeEngine === 'paddleocr' || activeEngine === 'paddlevl') {
+                        if (activeEngine === 'gemini' || activeEngine === 'paddleocr' || activeEngine === 'paddlevl' || activeEngine === 'cloudflare') {
 
                             failedHandwritingCount++;
                             ocrErrors.push({idx:idx+1,message:describeOcrFailure(itemErr)});
@@ -2352,7 +2353,7 @@ const fieldIdentificadorComplementario =
 
             [btnEngineClassic, 'tesseract'],
 
-            [btnEngineHandwriting, 'paddleocr'], [btnEngineVL, 'paddlevl']
+            [btnEngineHandwriting, 'paddleocr'], [btnEngineVL, 'paddlevl'], [btnEngineCloud, 'cloudflare']
 
         ].forEach(([button, engineName]) => {
 
@@ -2365,6 +2366,7 @@ const fieldIdentificadorComplementario =
  
 
         const readyMessages = {
+            cloudflare: 'OCR NUBE V9 · Workers AI (Moondream)',
             paddlevl: 'OCR V8 · PaddleOCR-VL local experimental (WebGPU)',
 
             gemini: 'OCR V6 · Gemini multimodal listo. La imagen se envía a Gemini para su lectura.',
@@ -2376,6 +2378,7 @@ const fieldIdentificadorComplementario =
         };
 
         const helpMessages = {
+            cloudflare: 'Procesamiento centralizado en Cloudflare. Sin clave personal ni GPU local. Requiere autorización institucional y cuota gratuita disponible.',
             paddlevl: 'Sin API. Primera descarga de aproximadamente 2 GB; requiere WebGPU y shader-f16. Las fotos se procesan localmente.',
 
             gemini: 'Gemini necesita una clave API y recibe la imagen para analizarla.',
@@ -2426,10 +2429,11 @@ const fieldIdentificadorComplementario =
 
     btnEngineHandwriting.addEventListener('click', () => setEngine('paddleocr'));
     btnEngineVL?.addEventListener('click', () => setEngine('paddlevl'));
+    btnEngineCloud?.addEventListener('click', () => setEngine('cloudflare'));
 
     // Si ya hay una clave Gemini configurada, usar reconocimiento multimodal
     // como motor predeterminado; conservar PaddleOCR como alternativa local.
-    setEngine('paddleocr');
+    setEngine('cloudflare');
 
     extractedText.addEventListener('input', updateWordCount);
 
@@ -3345,7 +3349,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
             ficha = JSON.parse(JSON.stringify(cached.ficha));
         } else if (activeEngine === 'paddlevl') {
             ficha=buildVlFicha(txt);
-        } else if (cached || activeEngine === 'gemini') {
+        } else if (cached || activeEngine === 'gemini' || activeEngine === 'cloudflare') {
             const persons = parseFocusedOcrText(txt);
             if (!persons.length) { showToast('No se identificaron nombres o protocolos claros. Revisa el texto.', 'error'); return; }
             ficha = buildFichaFromGeminiObject({personas:persons,estado:'Pendiente de revisión'},txt);
@@ -4991,7 +4995,21 @@ Si es una placa exclusivamente de protocolo, devuelve siempre personas con nombr
         if(!text)throw new Error('PaddleOCR-VL no detectó texto.');
         return {text,ficha:buildVlFicha(text)};
     }
+    async function recognizeWithCloudflare(item) {
+        liveBadge.textContent='OCR NUBE V9 · analizando en Cloudflare';
+        const prepared=await prepareFastImageDataUrl(item.dataUrl,{brightness:item.brightness??100,contrast:item.contrast??100,rotation:item.rotation??0,maxDimension:1800,applyAdaptivePreprocess:false});
+        const response=await fetch('/api/dashboard-summary?mode=ocr',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:prepared.dataUrl}),signal:AbortSignal.timeout(45000)});
+        const data=await response.json();
+        if(!response.ok)throw new Error(data.error||'Error de OCR nube '+response.status);
+        const ficha=createEmptyFichaState();
+        ficha.peopleRecords=data.personas.length?data.personas.map(p=>({nombre:p.esNN?'N.N.':p.nombre,es_nn:p.esNN===true,identificador_complementario:p.esNN?p.identificadorComplementario||null:null,nacimiento:'',fallecimiento:'',edad:'',dedicatoria:''})):ficha.peopleRecords;
+        const text=data.personas.map(p=>p.nombre+(p.identificadorComplementario?' - Protocolo: '+p.identificadorComplementario:'')).join('\n');
+        if(!text)throw new Error('Workers AI no encontró nombres ni protocolos legibles.');
+        ficha.extractedText=text;ficha.inscripcionCompleta=text;ficha.estado='Pendiente de revisión';ficha.isCompleted=false;
+        return {text,ficha};
+    }
     async function processSingleLapidaItem(item, selectedLang) {
+        if(activeEngine==='cloudflare')return await recognizeWithCloudflare(item);
         if(activeEngine==='paddlevl')return await recognizeWithPaddleVL(item);
 
         const apiKey = activeEngine === 'gemini' ? getGeminiApiKey() : '';
@@ -5124,7 +5142,11 @@ Si es una placa exclusivamente de protocolo, devuelve siempre personas con nombr
 
  
 
-            if (activeEngine === 'paddlevl') {
+            if (activeEngine === 'cloudflare') {
+                const result=await recognizeWithCloudflare({dataUrl:currentImageSource,brightness:imgBrightness,contrast:imgContrast,rotation:imgRotation});
+                finalExtracted=result.text;finalFicha=result.ficha;
+                const item=lapidasBatch[activeLapidaIndex];if(item)focusedOcrCache.set(item,{text:result.text,ficha:JSON.parse(JSON.stringify(result.ficha))});
+            } else if (activeEngine === 'paddlevl') {
                 const result=await recognizeWithPaddleVL({dataUrl:currentImageSource,brightness:imgBrightness,contrast:imgContrast,rotation:imgRotation});
                 finalExtracted=result.text;finalFicha=result.ficha;
                 const item=lapidasBatch[activeLapidaIndex];if(item)focusedOcrCache.set(item,{text:result.text,ficha:JSON.parse(JSON.stringify(result.ficha))});
