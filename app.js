@@ -1013,6 +1013,8 @@ document.addEventListener('lapis:authenticated', () => {
 
     const btnExportPdf = document.getElementById('btnExportPdf');
 
+    const btnClearFicha = document.getElementById('btnClearFicha');
+
     const bovedaFileInput = document.getElementById('bovedaFileInput');
 
     const bovedaUploadLabel = document.getElementById('bovedaUploadLabel');
@@ -2024,50 +2026,60 @@ const fieldIdentificadorComplementario =
  
 
             async function workerLoop() {
+
                 while (cursor < total) {
-                    const groupSize = activeEngine === 'paddleocr' ? 2 : 1;
-                    const startIndex = cursor;
-                    const group = lapidasBatch.slice(startIndex, Math.min(total, startIndex + groupSize));
-                    cursor += group.length;
+
+                    const idx = cursor++;
+
+                    const item = lapidasBatch[idx];
+
                     try {
+
+                        const result = await processSingleLapidaItem(item, selectedLang);
+
+                        item.ficha = result.ficha;
+
+                    } catch (itemErr) {
+
+                        console.warn(`No se pudo completar el OCR de la lápida #${idx + 1}:`, itemErr);
+
                         if (activeEngine === 'paddleocr') {
-                            const results = await recognizePaddleOcrBatch(group, selectedLang);
-                            results.forEach((result, offset) => {
-                                group[offset].ficha = buildFichaFromLocalText(result.text);
-                            });
+
+                            failedHandwritingCount++;
+
+                            const previousFicha = item.ficha || createEmptyFichaState();
+
+                            item.ficha = { ...previousFicha, extractedText: '', inscripcionCompleta: '', isCompleted: false };
+
                         } else {
-                            const item = group[0];
-                            try {
-                                const result = await processSingleLapidaItem(item, selectedLang);
-                                item.ficha = result.ficha;
-                            } catch (itemErr) {
-                                console.warn(`No se pudo completar el OCR de la lápida #${startIndex + 1}:`, itemErr);
-                                const fallbackText = await recognizeWithTesseractFast(item.dataUrl, selectedLang, false).catch(() => '');
-                                item.ficha = buildFichaFromLocalText(fallbackText);
-                            }
-                        }
-                    } catch (groupErr) {
-                        console.warn(`No se pudo completar el grupo OCR desde la lápida #${startIndex + 1}:`, groupErr);
-                        if (activeEngine === 'paddleocr') {
-                            failedHandwritingCount += group.length;
-                            group.forEach(item => {
-                                const previousFicha = item.ficha || createEmptyFichaState();
-                                item.ficha = { ...previousFicha, extractedText: '', inscripcionCompleta: '', isCompleted: false };
-                            });
-                        } else {
-                            const item = group[0];
+
                             const fallbackText = await recognizeWithTesseractFast(item.dataUrl, selectedLang, false).catch(() => '');
+
                             item.ficha = buildFichaFromLocalText(fallbackText);
+
                         }
+
                     }
-                    completedCount += group.length;
+
+                    completedCount++;
+
+ 
+
                     const pct = Math.round((completedCount / total) * 100);
+
                     progressBar.style.width = `${pct}%`;
+
                     progressPercent.textContent = `${pct}%`;
+
                     statusText.lastChild.textContent = ` Completadas ${completedCount} de ${total} lápidas...`;
+
                     renderBatchTray();
+
                 }
+
             }
+
+ 
 
             const workers = Array.from({ length: Math.min(concurrency, total) }, () => workerLoop());
 
@@ -2155,7 +2167,7 @@ const fieldIdentificadorComplementario =
 
             'Dedicatoria',
 
-            'Inscripcion completa'
+            'Observaciones'
 
         ];
 
@@ -2401,7 +2413,9 @@ const fieldIdentificadorComplementario =
 
     btnEngineHandwriting.addEventListener('click', () => setEngine('paddleocr'));
 
-    setEngine('paddleocr');
+    // Si ya hay una clave Gemini configurada, usar reconocimiento multimodal
+    // como motor predeterminado; conservar PaddleOCR como alternativa local.
+    setEngine(getGeminiApiKey() ? 'gemini' : 'paddleocr');
 
     extractedText.addEventListener('input', updateWordCount);
 
@@ -2928,7 +2942,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
             }
         }
 
-        return people.length >= 2 ? people : [];
+        return people.length >= 2 || (people.length === 1 && people[0].es_nn === true) ? people : [];
     }
 
     function buildFichaFromLocalText(rawText) {
@@ -2949,7 +2963,8 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
         // Priorizar múltiples registros solo cuando cada persona tiene un patrón explícito.
         const multiplePeople = extractMultiplePeopleFromLocalText(inscriptionText);
-        if (multiplePeople.length >= 2) {
+        // Un único N.N. explícito también debe convertirse en un registro estructurado.
+        if (multiplePeople.length >= 2 || (multiplePeople.length === 1 && multiplePeople[0].es_nn === true)) {
             ficha.peopleRecords = multiplePeople;
             ficha.estado = 'Legible';
             ficha.inscripcionCompleta = inscriptionText;
@@ -3154,19 +3169,23 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
         if (Array.isArray(parsed.personas) && parsed.personas.length > 0) {
 
-            base.peopleRecords = parsed.personas.map(person => ({
+            base.peopleRecords = parsed.personas.map(person => {
+                const rawName = String(person.nombre || '').trim();
+                const esNN = person.esNN === true ||
+                    /^N\s*\.?\s*N\s*\.?(?:\s+(?:HOMBRE|MASCULINO|MUJER|FEMENINO))?$/i.test(rawName);
 
-                nombre: person.nombre || '',
-
-                nacimiento: person.nacimiento || '',
-
-                fallecimiento: person.fallecimiento || '',
-
-                edad: person.edad || '',
-
-                dedicatoria: person.dedicatoria || ''
-
-            }));
+                return {
+                    nombre: esNN ? 'N.N.' : rawName,
+                    es_nn: esNN,
+                    identificador_complementario: esNN
+                        ? (String(person.identificadorComplementario || '').trim() || null)
+                        : null,
+                    nacimiento: String(person.nacimiento || '').trim(),
+                    fallecimiento: String(person.fallecimiento || '').trim(),
+                    edad: String(person.edad || '').trim(),
+                    dedicatoria: String(person.dedicatoria || '').trim()
+                };
+            });
 
         }
 
@@ -3688,7 +3707,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
             doc.setTextColor(30, 41, 59);
 
-            doc.text('Inscripción completa:', margin, cursorY + 2);
+            doc.text('Observaciones:', margin, cursorY + 2);
 
             cursorY += 5;
 
@@ -4354,11 +4373,23 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
  
 
-        // Modelos vigentes recomendados por Google AI Studio con respaldo automático
+        // Gemini 3.8 Flash es el modelo estable para la API Developer actual.
+        const candidateModels = ['gemini-3.8-flash'];
 
-        const candidateModels = ['gemini-3.8-flash', 'gemini-3-flash-preview', 'gemini-2.5-pro'];
+        const prompt = `Actúa como transcriptor documental especializado en inscripciones funerarias. Lee la fotografía completa en ${targetLanguage}, respetando el orden y los saltos de línea. Transcribe literalmente lo visible: nombres completos, nombres parcialmente legibles, fechas, edades, dedicatorias, seriales y códigos impresos o superpuestos.
 
-        const prompt = `Lee el texto visible de la lapida en ${targetLanguage}, incluyendo letra cursiva, fechas, dedicatorias y marcas de agua como #FILA/0 #P0 G0 o ##FIL=2 #GAL=1 #PA=29. Guarda los codigos de marca de agua en codigoOriginal; excluye fecha y direccion superpuestas de inscripcionCompleta. Si, despues de separar marca de agua, fecha y direccion, solo queda una L independiente (aunque haya un numero de lapida), usa estado="Libre". No marques como libre una letra L que aparezca dentro de un nombre o dedicatoria. Devuelve JSON con la transcripcion completa y los campos estructurados para Excel.`;
+REGLAS DE EXACTITUD:
+- No inventes, completes ni corrijas apellidos, fechas, números o palabras que no sean legibles. Si un fragmento no puede leerse, conserva el fragmento reconocible y marca la duda en la transcripción con [ilegible].
+- No confundas una inicial, una letra dentro de un nombre ni parte de una dedicatoria con una marca de bóveda libre.
+- Solo usa estado="Libre" cuando exista una L independiente que identifique claramente la bóveda como libre, después de separar los códigos de ubicación y demás texto.
+- Extrae códigos como #FILA/0 #P0 G0 o ##FIL=2 #GAL=1 #PA=29 en codigoOriginal, no como nombre ni como observación.
+- Registra TODAS las personas visibles, una por objeto en personas. No unas dos personas en un solo nombre.
+- Cuando la inscripción indique explícitamente N.N., N N, NN o "no identificado", devuelve nombre="N.N." y esNN=true. Si aparece un identificador complementario junto al N.N., cópialo exactamente en identificadorComplementario; si no existe o no se lee, déjalo vacío. No clasifiques como N.N. a una persona identificada.
+- Conserva los nombres incompletos como aparecen; no los conviertas en N.N.
+- Usa cadenas vacías para los campos que no aparezcan. No deduzcas fechas de nacimiento o fallecimiento a partir de una edad.
+- Usa estado="Parcialmente legible" si hay información importante que no puede leerse con seguridad.
+
+Devuelve únicamente el objeto JSON solicitado, con la transcripción íntegra y los campos estructurados.`;
 
  
 
@@ -4420,6 +4451,10 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
                                     nombre: { type: "STRING" },
 
+                                    esNN: { type: "BOOLEAN" },
+
+                                    identificadorComplementario: { type: "STRING" },
+
                                     nacimiento: { type: "STRING" },
 
                                     fallecimiento: { type: "STRING" },
@@ -4430,7 +4465,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
                                 },
 
-                                required: ["nombre", "nacimiento", "fallecimiento", "edad", "dedicatoria"]
+                                required: ["nombre", "esNN", "identificadorComplementario", "nacimiento", "fallecimiento", "edad", "dedicatoria"]
 
                             }
 
@@ -4462,7 +4497,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
             const controller = new AbortController();
 
-            const timeoutId = setTimeout(() => controller.abort(), 18000);
+            const timeoutId = setTimeout(() => controller.abort(), 30000);
 
  
 
@@ -4508,7 +4543,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
                 if (fetchErr.name === 'AbortError') {
 
-                    throw new Error('Tiempo de espera agotado (18s). Revisa tu conexión.');
+                    throw new Error('Gemini tardó más de 30 segundos. Comprueba tu conexión o vuelve a intentar con una foto más nítida.');
 
                 }
 
@@ -4632,17 +4667,15 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
                         ocrVersion: 'PP-OCRv6',
 
-                        textDetectionBatchSize: 2,
-
-                        textRecognitionBatchSize: 4,
-
                         ortOptions: {
 
                             backend: 'wasm',
 
                             wasmPaths: 'https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/',
 
-                            numThreads: 1,
+                            numThreads: window.crossOriginIsolated
+                                ? Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 2) - 1))
+                                : 1,
 
                             simd: true
 
@@ -4670,79 +4703,55 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
  
 
-    function paddleResultToText(result) {
-        const items = Array.isArray(result?.items) ? result.items : [];
-        const lines = items
-            .map(item => ({
-                text: String(item?.text || '').trim(),
-                top: Math.min(...(item?.poly || []).map(point => Array.isArray(point) ? Number(point[1]) : Number(point?.y)).filter(Number.isFinite))
-            }))
-            .filter(item => item.text)
-            .sort((a, b) => (Number.isFinite(a.top) ? a.top : 0) - (Number.isFinite(b.top) ? b.top : 0));
-        return lines.map(item => item.text).join('\n').trim();
-    }
-
-    async function loadPaddleImage(imageDataUrl) {
-        return await new Promise((resolve, reject) => {
-            const element = new Image();
-            element.onload = () => resolve(element);
-            element.onerror = () => reject(new Error('No se pudo preparar una imagen para PaddleOCR.'));
-            element.src = imageDataUrl;
-        });
-    }
-
-    async function recognizePaddleOcrBatch(items, langCode = 'spa') {
-        const startedAt = performance.now();
-        const ocr = await getPaddleOcrEngine(langCode);
-        const initializedAt = performance.now();
-        const images = await Promise.all(items.map(async item => {
-            const prepared = await prepareFastImageDataUrl(item.dataUrl, {
-                brightness: item.brightness ?? 100,
-                contrast: item.contrast ?? 100,
-                rotation: item.rotation ?? 0,
-                maxDimension: 2200,
-                applyAdaptivePreprocess: false
-            });
-            return await loadPaddleImage(prepared.dataUrl);
-        }));
-        const predictStartedAt = performance.now();
-        const results = await ocr.predict(images);
-        const predictEndedAt = performance.now();
-        if (!Array.isArray(results) || results.length !== items.length) {
-            throw new Error('PaddleOCR no devolvió un resultado por cada fotografía del grupo.');
-        }
-        const metrics = results[0]?.metrics || {};
-        console.info('[LAPIS][PaddleOCR] Grupo procesado', {
-            images: items.length,
-            engineReadyMs: Math.round(initializedAt - startedAt),
-            imagePreparationMs: Math.round(predictStartedAt - initializedAt),
-            predictWallMs: Math.round(predictEndedAt - predictStartedAt),
-            sdkTotalMs: metrics.totalMs ?? null,
-            detectionMs: metrics.detMs ?? null,
-            recognitionMs: metrics.recMs ?? null,
-            detectedBoxes: metrics.detectedBoxes ?? null,
-            recognizedCount: metrics.recognizedCount ?? null
-        });
-        return results.map(result => ({ text: paddleResultToText(result), metrics: result?.metrics || null }));
-    }
-
     async function recognizeWithPaddleOcr(imageDataUrl, langCode = 'spa', updateProgress = false) {
+
         if (updateProgress) statusText.lastChild.textContent = ' Cargando OCR local para cursiva...';
+
         const ocr = await getPaddleOcrEngine(langCode);
-        const image = await loadPaddleImage(imageDataUrl);
-        if (updateProgress) statusText.lastChild.textContent = ' Leyendo las líneas visibles de la imagen...';
-        const startedAt = performance.now();
-        const [result] = await ocr.predict(image);
-        console.info('[LAPIS][PaddleOCR] Lectura individual', {
-            wallMs: Math.round(performance.now() - startedAt),
-            sdkTotalMs: result?.metrics?.totalMs ?? null,
-            detectionMs: result?.metrics?.detMs ?? null,
-            recognitionMs: result?.metrics?.recMs ?? null,
-            detectedBoxes: result?.metrics?.detectedBoxes ?? null,
-            recognizedCount: result?.metrics?.recognizedCount ?? null
+
+        const image = await new Promise((resolve, reject) => {
+
+            const element = new Image();
+
+            element.onload = () => resolve(element);
+
+            element.onerror = () => reject(new Error('No se pudo preparar la imagen para el OCR local.'));
+
+            element.src = imageDataUrl;
+
         });
-        return paddleResultToText(result);
+
+ 
+
+        if (updateProgress) statusText.lastChild.textContent = ' Leyendo las líneas visibles de la imagen...';
+
+        const [result] = await ocr.predict(image);
+
+        const items = Array.isArray(result?.items) ? result.items : [];
+
+        const lines = items
+
+            .map(item => {
+                const points = Array.isArray(item?.poly) ? item.poly : [];
+                const ys = points.map(point => Array.isArray(point) ? Number(point[1]) : Number(point?.y)).filter(Number.isFinite);
+                const xs = points.map(point => Array.isArray(point) ? Number(point[0]) : Number(point?.x)).filter(Number.isFinite);
+                return {
+                    text: String(item?.text || '').trim(),
+                    top: ys.length ? Math.min(...ys) : Number.POSITIVE_INFINITY,
+                    left: xs.length ? Math.min(...xs) : Number.POSITIVE_INFINITY
+                };
+            })
+            .filter(item => item.text)
+            // Orden de lectura: arriba-abajo y, a igual altura, izquierda-derecha.
+            .sort((a, b) => (a.top - b.top) || (a.left - b.left));
+
+ 
+
+        return lines.map(item => item.text).join('\n').trim();
+
     }
+
+ 
 
     // Procesa un elemento individual del lote (usado tanto por individual como por lote paralelo)
 
@@ -4760,7 +4769,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
                 rotation: item.rotation ?? 0,
 
-                maxDimension: 960,
+                maxDimension: 1536,
 
                 applyAdaptivePreprocess: false
 
@@ -4778,7 +4787,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
                 rotation: item.rotation ?? 0,
 
-                maxDimension: 2200,
+                maxDimension: 1800,
 
                 applyAdaptivePreprocess: false
 
@@ -4890,7 +4899,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
                     rotation: imgRotation,
 
-                    maxDimension: 960,
+                    maxDimension: 1536,
 
                     applyAdaptivePreprocess: false
 
@@ -4938,7 +4947,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
                     rotation: imgRotation,
 
-                    maxDimension: 2200,
+                    maxDimension: 1800,
 
                     applyAdaptivePreprocess: false
 
@@ -5333,6 +5342,49 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
     });
 
  
+
+    // --- LIMPIAR DATOS DE LA FICHA, CONSERVANDO LA UBICACIÓN FÍSICA ---
+    btnClearFicha?.addEventListener('click', () => {
+        const confirmed = window.confirm(
+            'Se limpiarán los datos de esta ficha y la fotografía adicional de la bóveda. ' +
+            'Se conservarán el cementerio, pabellón, galería y fila. ¿Deseas continuar?'
+        );
+
+        if (!confirmed) return;
+
+        fieldCodigoOriginal.value = '#FILA/0 #P0 G0';
+        fieldSerialManual.value = '';
+        fieldEstado.value = 'Legible';
+
+        peopleRecords = [{
+            nombre: '',
+            es_nn: false,
+            identificador_complementario: null,
+            nacimiento: '',
+            fallecimiento: '',
+            edad: '',
+            dedicatoria: ''
+        }];
+
+        loadPersonIntoInputs(0);
+        fieldInscripcionCompleta.value = '';
+        updateFichaStatusBadge(false);
+
+        bovedaImageSource = null;
+        bovedaFileInput.value = '';
+        bovedaImagePreview.src = '';
+        bovedaPreviewBox.classList.add('hidden');
+        btnClearBoveda.classList.add('hidden');
+        bovedaUploadLabel.textContent = 'Subir Foto Bóveda';
+
+        // Actualizar también la ficha activa del lote, si existe.
+        saveActiveLapidaState();
+
+        showToast(
+            'Datos de la ficha limpiados. La ubicación física se conservó.',
+            'success'
+        );
+    });
 
     // --- LIMPIAR TODO ---
 
