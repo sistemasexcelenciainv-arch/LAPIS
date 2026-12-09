@@ -191,18 +191,11 @@
                         <div class="lapis-arrow">›</div>
                     </button>
 
-                    <button
-                        class="lapis-module"
-                        id="lapisOpenReports"
-                        type="button"
-                    >
+                    <button class="lapis-module" id="lapisOpenReports" type="button">
                         <div class="lapis-module-icon">▥</div>
                         <div>
                             <strong>Estudios e informes</strong>
-                            <span>
-                                Estadísticas por cementerio, crecimiento
-                                de registros y últimos movimientos.
-                            </span>
+                            <span>Estadísticas por cementerio, crecimiento de registros y últimos movimientos.</span>
                         </div>
                         <div class="lapis-arrow">›</div>
                     </button>
@@ -239,15 +232,11 @@ dashboard.querySelector("#lapisOpenVaults")
 
     });
 
-    // Estudios e informes conservan el módulo de la rama funcional.
-    dashboard.querySelector("#lapisOpenReports")
-        .addEventListener("click", () => {
-            if (window.LAPISReports) {
-                window.LAPISReports.open();
-            } else {
-                alert("No se pudo cargar el módulo de estudios e informes.");
-            }
-        });
+// BOTÓN: ESTUDIOS E INFORMES
+dashboard.querySelector("#lapisOpenReports").addEventListener("click", () => {
+    if (window.LAPISReports) window.LAPISReports.open();
+    else alert("No se pudo cargar el módulo de estudios e informes.");
+});
 
 
 // BOTÓN: ESCÁNER OCR
@@ -256,8 +245,9 @@ dashboard.querySelector("#lapisOpenScanner")
 
         try {
 
-            // Ocultar el panel principal
+            // Ocultar el panel principal y liberar el scroll del overlay.
             dashboard.style.display = "none";
+            document.body.classList.remove("overflow-hidden");
 
             // Mostrar botón para regresar
             backButton.style.display = "block";
@@ -269,6 +259,7 @@ dashboard.querySelector("#lapisOpenScanner")
 
             if (!scanner) {
                 dashboard.style.display = "block";
+                document.body.classList.add("overflow-hidden");
                 backButton.style.display = "none";
 
                 alert("No se encontró el módulo del escáner.");
@@ -292,6 +283,7 @@ dashboard.querySelector("#lapisOpenScanner")
             );
 
             dashboard.style.display = "block";
+            document.body.classList.add("overflow-hidden");
             backButton.style.display = "none";
 
             alert("No fue posible abrir el escáner OCR.");
@@ -422,6 +414,7 @@ dashboard.querySelector("#lapisOpenScanner")
 
         dashboard.style.display = "block";
         backButton.style.display = "none";
+        document.body.classList.add("overflow-hidden");
 
         loadSummary();
     }
@@ -429,6 +422,7 @@ dashboard.querySelector("#lapisOpenScanner")
     function openScanner() {
         dashboard.style.display = "none";
         backButton.style.display = "block";
+        document.body.classList.remove("overflow-hidden");
 
         const scanner = document.querySelector(
             "body > div.max-w-6xl"
@@ -473,6 +467,7 @@ document.addEventListener("lapis:authenticated", function(event) {
     document.addEventListener("lapis:logout", () => {
         if (dashboard) dashboard.style.display = "none";
         if (backButton) backButton.style.display = "none";
+        document.body.classList.remove("overflow-hidden");
     });
 
 })();
