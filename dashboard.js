@@ -369,6 +369,22 @@
 
                     <button
                         class="lapis-module"
+                        id="lapisOpenReports"
+                        type="button"
+                    >
+                        <div class="lapis-module-icon">▥</div>
+                        <div>
+                            <strong>Estudios e informes</strong>
+                            <span>
+                                Estadísticas por cementerio, crecimiento
+                                de registros y últimos movimientos.
+                            </span>
+                        </div>
+                        <div class="lapis-arrow">›</div>
+                    </button>
+
+                    <button
+                        class="lapis-module"
                         id="lapisOpenVaults"
                         type="button"
                     >
@@ -417,6 +433,16 @@ dashboard.querySelector("#lapisOpenVaults")
 
     });
 
+
+// BOTÓN: ESTUDIOS E INFORMES
+dashboard.querySelector("#lapisOpenReports")
+    .addEventListener("click", () => {
+        if (window.LAPISReports) {
+            window.LAPISReports.open();
+        } else {
+            alert("No se pudo cargar el módulo de estudios e informes.");
+        }
+    });
 
 // BOTÓN: ESCÁNER OCR
 dashboard.querySelector("#lapisOpenScanner")
