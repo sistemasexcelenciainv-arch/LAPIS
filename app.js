@@ -3198,7 +3198,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
         }
 
-        base.estado = aiEstado === 'Pendiente de revisión' || !base.peopleRecords.some(p => p.nombre) ? 'Pendiente de revisión' : 'Legible';
+        base.estado = aiEstado === 'Pendiente de revisión' || /ilegible/i.test(aiEstado) || !base.peopleRecords.some(p => p.nombre) || base.peopleRecords.some(p => /\[ilegible\]/i.test(p.nombre)) ? 'Pendiente de revisión' : 'Legible';
         base.isCompleted = base.estado !== 'Pendiente de revisión';
 
         return base;
@@ -4339,7 +4339,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
                 } else {
 
-                    resolve({ dataUrl: canvas.toDataURL('image/jpeg', 0.80), mimeType: 'image/jpeg' });
+                    resolve({ dataUrl: canvas.toDataURL('image/jpeg', 0.94), mimeType: 'image/jpeg' });
 
                 }
 
@@ -4374,17 +4374,39 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
         const targetLanguage = langMap[langCode] || 'español';
 
         const base64Data = fastImgObj.dataUrl.split(',')[1];
+        // Detail views preserve the complete image and magnify small engraved characters.
+        const detailParts = await new Promise(resolve => {
+            const image = new Image();
+            image.onerror = () => resolve([]);
+            image.onload = () => {
+                try {
+                    const views = [];
+                    // Overlapping full-width bands, no assumption about plaque position.
+                    for (const [from,to] of [[0,0.60],[0.40,1]]) {
+                        const y = Math.floor(image.height * from);
+                        const h = Math.max(1, Math.ceil(image.height * (to-from)));
+                        const c = document.createElement('canvas');
+                        c.width = image.width; c.height = Math.min(h,image.height-y);
+                        const ctx = c.getContext('2d');
+                        ctx.drawImage(image,0,y,image.width,c.height,0,0,c.width,c.height);
+                        views.push({inlineData:{mimeType:'image/jpeg',data:c.toDataURL('image/jpeg',0.94).split(',')[1]}});
+                    }
+                    resolve(views);
+                } catch { resolve([]); }
+            };
+            image.src = fastImgObj.dataUrl;
+        });
 
  
 
         // Gemini 3.8 Flash es el modelo estable para la API Developer actual.
         const candidateModels = ['gemini-3.8-flash'];
 
-        const prompt = `Lee la placa funeraria en ${targetLanguage}. Prioridad exclusiva: nombres de difuntos y protocolos de necropsia. No inventes ni completes caracteres.
-- Persona identificada: copia el nombre completo visible, incluyendo líneas consecutivas del mismo nombre. No confundas Cementerio Parque Serafín, rótulos, sexo, fechas ni dedicatorias con nombres.
+        const prompt = `Lee la placa funeraria en ${targetLanguage}. Recibes una fotografía completa y, si están disponibles, dos ampliaciones superpuestas de la MISMA fotografía. Úsalas conjuntamente; no dupliques personas. Primero examina visualmente cada línea de caligrafía, incluso letras ornamentales, y localiza nombres antes de buscar protocolos. Prioridad exclusiva: nombres de difuntos y protocolos de necropsia. No inventes ni completes caracteres.
+- Persona identificada: copia el nombre completo visible, incluyendo líneas consecutivas del mismo nombre. Reconstruye el orden de lectura de nombres y apellidos repartidos en dos o tres líneas. Revisa letra por letra los apellidos y conserva acentos solo si son visibles. Ejemplo ficticio: Ana Lucía / Rojas Pérez corresponde a una persona, no dos. Una letra capital ornamentada no significa N.N. No confundas Cementerio Parque Serafín, rótulos, sexo, fechas ni dedicatorias con nombres.
 - N.N. explícito: nombre="N.N.", esNN=true. Identificador complementario únicamente el número de Protocolo Necropsia inequívocamente asociado, conservando ceros iniciales; si no existe, vacío.
 - Placa sin nombre con tabla Noticia Criminal / Protocolo Necropsia / Fecha Necropsia: registra N.N. y toma SOLO el número situado debajo de Protocolo Necropsia, en su misma columna. No uses número de noticia criminal, número superior de placa ni fechas. Ejemplos: fila 01686 | 02028 | 10 May 2026 => 02028; fila 01712 | 02057 | 11 Mayo 2026 => 02057. Si hay un nombre visible, no lo clasifiques N.N.; conserva el protocolo asociado en observaciones si existe.
-- Si protocolo o nombre es dudoso, deja el dato vacío y estado="Pendiente de revisión". No deduzcas N.N. solo porque el nombre sea ilegible, salvo placa de protocolo sin nombre. Registra todas las personas visibles por separado.
+- Si un nombre tiene fragmentos legibles, conserva esos fragmentos y marca únicamente los caracteres dudosos con [ilegible], estado="Pendiente de revisión". No descartes el nombre completo por una letra dudosa. Si protocolo es dudoso, deja el protocolo vacío y estado="Pendiente de revisión". No deduzcas N.N. solo porque el nombre sea ilegible, salvo placa de protocolo sin nombre. Registra todas las personas visibles por separado.
 - Conserva los códigos de ubicación con # en codigoOriginal como metadatos independientes, nunca como identificadores de personas. Solo marca Libre si hay una L independiente inequívoca.
 - Deja nacimiento, fallecimiento, edad, dedicatoria y serialManual vacíos; no extraigas fechas. textoTranscrito e inscripcionCompleta solo contienen nombres, N.N. y protocolos legibles (o L). No agregues datos ajenos.
 Devuelve exclusivamente el JSON del esquema.`;
@@ -4411,7 +4433,8 @@ Devuelve exclusivamente el JSON del esquema.`;
 
                         }
 
-                    }
+                    },
+                    ...detailParts
 
                 ]
 
@@ -4419,7 +4442,7 @@ Devuelve exclusivamente el JSON del esquema.`;
 
             generationConfig: {
 
-                temperature: 0.1,
+                temperature: 0,
 
                 responseMimeType: "application/json",
 
@@ -4575,7 +4598,7 @@ Devuelve exclusivamente el JSON del esquema.`;
 
         const parsed = JSON.parse(jsonStr);
 
-        const text = (parsed.textoTranscrito || '').trim();
+        const text = (parsed.textoTranscrito || '').trim() || (Array.isArray(parsed.personas) ? parsed.personas.map(p => [p.nombre, p.identificadorComplementario].filter(Boolean).join(' ')).join('\n') : '');
 
         const ficha = buildFichaFromGeminiObject(parsed, text);
 
@@ -4767,7 +4790,7 @@ Devuelve exclusivamente el JSON del esquema.`;
 
                 rotation: item.rotation ?? 0,
 
-                maxDimension: 1536,
+                maxDimension: 2560,
 
                 applyAdaptivePreprocess: false
 
@@ -4897,7 +4920,7 @@ Devuelve exclusivamente el JSON del esquema.`;
 
                     rotation: imgRotation,
 
-                    maxDimension: 1536,
+                    maxDimension: 2560,
 
                     applyAdaptivePreprocess: false
 
