@@ -1337,7 +1337,7 @@ const fieldIdentificadorComplementario =
 
             toast.classList.add('translate-y-20', 'opacity-0');
 
-        }, 3500);
+        }, 8000);
 
     }
 
