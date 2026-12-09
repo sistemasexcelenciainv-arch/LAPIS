@@ -177,9 +177,10 @@ module.exports = async function handler(req, res) {
 
         if (isOcr) {
             if (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host) return res.status(403).json({error:"Origen no autorizado."});
-            const account=process.env.CLOUDFLARE_ACCOUNT_ID, tokenAI=process.env.CLOUDFLARE_AI_API_TOKEN;
+            const account=String(process.env.CLOUDFLARE_ACCOUNT_ID||"").trim(), tokenAI=String(process.env.CLOUDFLARE_AI_API_TOKEN||"").trim();
             if(process.env.LAPIS_AI_FREE_PLAN_CONFIRMED !== "true") return res.status(503).json({error:"OCR deshabilitado: confirmar Workers Free y autorización institucional en Vercel."});
             if(!account || !/^[a-f0-9]{32}$/i.test(account) || !tokenAI) return res.status(503).json({error:"Configuración Workers AI incompleta."});
+            if(!/^[A-Za-z0-9._~-]+$/.test(tokenAI)) return res.status(503).json({error:"Token Workers AI inválido: revisa que la variable contenga únicamente el token, sin prefijo Bearer, espacios ni saltos de línea."});
             let body=req.body;
             if(typeof body==="string"){try{body=JSON.parse(body)}catch{return res.status(400).json({error:"JSON inválido."})}}
             const image=body?.image;
@@ -215,9 +216,10 @@ module.exports = async function handler(req, res) {
                 const kind=String(e?.name||"Error").replace(/[^a-zA-Z0-9]/g,"").slice(0,40);
                 const code=String(e?.cause?.code||"").replace(/[^a-zA-Z0-9_]/g,"").slice(0,50);
                 const causeKind=String(e?.cause?.name||"").replace(/[^a-zA-Z0-9]/g,"").slice(0,40);
-                const safeDetail=String(e?.cause?.message||e?.message||"").replace(/https?:\/\/[^\s]+/g,"[URL]").replace(/[\r\n\t]/g," ").slice(0,180);
-                console.warn("[LAPIS OCR] request failed",JSON.stringify({kind,code,causeKind,detail:safeDetail}));
-                return res.status(502).json({error:kind==="TimeoutError"||kind==="AbortError"?"Workers AI: tiempo de espera excedido.":"Workers AI: fallo de transporte ("+kind+(code?": "+code:"")+(causeKind?"; "+causeKind:"")+(safeDetail?"; "+safeDetail:"")+")."});
+                // Nunca registrar ni devolver e.message: undici puede incluir el valor
+                // completo de Authorization cuando Headers.append rechaza la cabecera.
+                console.warn("[LAPIS OCR] request failed",JSON.stringify({kind,code,causeKind}));
+                return res.status(502).json({error:kind==="TimeoutError"||kind==="AbortError"?"Workers AI: tiempo de espera excedido.":"Workers AI: fallo de transporte ("+kind+(code?": "+code:"")+(causeKind?"; "+causeKind:"")+")."});
             }
         }
 
