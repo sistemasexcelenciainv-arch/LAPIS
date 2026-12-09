@@ -1465,7 +1465,7 @@ const fieldIdentificadorComplementario =
 
             extractedText: extractedText.value,
 
-            isCompleted: fichaStatusBadge.textContent !== 'Pendiente'
+            isCompleted: !['Pendiente','Revisar OCR'].includes(fichaStatusBadge.textContent)
 
         };
 
@@ -2038,18 +2038,19 @@ const fieldIdentificadorComplementario =
                         const result = await processSingleLapidaItem(item, selectedLang);
 
                         item.ficha = result.ficha;
+                        if (activeEngine === 'gemini') focusedOcrCache.set(item,{text:result.text,ficha:JSON.parse(JSON.stringify(result.ficha))});
 
                     } catch (itemErr) {
 
                         console.warn(`No se pudo completar el OCR de la lápida #${idx + 1}:`, itemErr);
 
-                        if (activeEngine === 'paddleocr') {
+                        if (activeEngine === 'gemini' || activeEngine === 'paddleocr') {
 
                             failedHandwritingCount++;
 
                             const previousFicha = item.ficha || createEmptyFichaState();
 
-                            item.ficha = { ...previousFicha, extractedText: '', inscripcionCompleta: '', isCompleted: false };
+                            item.ficha = { ...previousFicha, estado:'Pendiente de revisión', isCompleted: false };
 
                         } else {
 
@@ -2091,9 +2092,9 @@ const fieldIdentificadorComplementario =
 
             if (failedHandwritingCount > 0) {
 
-                showToast(`${failedHandwritingCount} imagen(es) no se pudieron leer con OCR local. Revisa la conexión e inténtalo de nuevo.`, 'error');
+                showToast(`${failedHandwritingCount} imagen(es) requieren reintento o revisión. Revisa la conexión e inténtalo de nuevo.`, 'error');
 
-                liveBadge.textContent = `${total - failedHandwritingCount} de ${total} imágenes leídas localmente`;
+                liveBadge.textContent = `${total - failedHandwritingCount} de ${total} imágenes procesadas`;
 
             } else {
 
@@ -2689,6 +2690,9 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
             fichaStatusBadge.className = 'inline-flex items-center px-3.5 py-1 rounded-full text-xs font-bold bg-sky-100 text-sky-900 border border-sky-200/80';
 
+        } else if (currentEstado === 'Pendiente de revisión') {
+            fichaStatusBadge.textContent = 'Revisar OCR';
+            fichaStatusBadge.className = 'inline-flex items-center px-3.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-200/80';
         } else if (isCompleted) {
 
             fichaStatusBadge.textContent = 'Autocompletado';
@@ -3123,6 +3127,21 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
  
 
+    // Reuse structured OCR instead of running the legacy free-text parser on its output.
+    const focusedOcrCache = new WeakMap();
+    function parseFocusedOcrText(text) {
+        const rows = String(text || '').split(/\n/).map(x => x.trim()).filter(Boolean);
+        const persons = [];
+        for (const row of rows) {
+            const nn = row.match(/^N\s*\.?\s*N\s*\.?(?:\s+(?:masculino|femenino))?(?:\s*(?:[-:]\s*)?(?:protocolo(?:\s+necropsia)?\s*:?\s*)?(\d+))?$/i);
+            const protocol = row.match(/^protocolo(?:\s+(?:de\s+)?necropsia)?\s*:?\s*(\d+)$/i);
+            if (nn) persons.push({nombre:'N.N.',esNN:true,identificadorComplementario:nn[1]||''});
+            else if (protocol && persons.length && persons[persons.length-1].esNN && !persons[persons.length-1].identificadorComplementario) persons[persons.length-1].identificadorComplementario=protocol[1];
+            else if (protocol) persons.push({nombre:'N.N.',esNN:true,identificadorComplementario:protocol[1]});
+            else if (/^[\p{L}\s.'’\-]+$/u.test(row) && !/^(?:cementerio|parque|noticia|fecha|protocolo|masculino|femenino|descansa|en memoria|agosto|enero|febrero|marzo|abril|mayo|junio|julio|septiembre|octubre|noviembre|diciembre)\b/i.test(row)) persons.push({nombre:row,esNN:false});
+        }
+        return persons;
+    }
     function buildFichaFromGeminiObject(parsed, fallbackText) {
 
         const base = createEmptyFichaState();
@@ -3173,8 +3192,8 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
         if (Array.isArray(parsed.personas) && parsed.personas.length > 0) {
 
             base.peopleRecords = parsed.personas.map(person => {
-                const rawName = String(person.nombre || '').trim();
-                const esNN = person.esNN === true ||
+                const rawName = String(person.nombre || '').replace(/\s+/g,' ').trim();
+                const esNN = (person.esNN === true && (!rawName || /^N\s*\.?\s*N\s*\.?(?:\s+(?:HOMBRE|MASCULINO|MUJER|FEMENINO))?$/i.test(rawName))) ||
                     /^N\s*\.?\s*N\s*\.?(?:\s+(?:HOMBRE|MASCULINO|MUJER|FEMENINO))?$/i.test(rawName);
 
                 return {
@@ -3192,6 +3211,10 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
         }
 
+        if (!base.peopleRecords.some(p => p.nombre)) {
+            const recovered = parseFocusedOcrText(fallbackText);
+            if (recovered.length) return buildFichaFromGeminiObject({...parsed,personas:recovered,estado:'Pendiente de revisión'},fallbackText);
+        }
         if (parsed.inscripcionCompleta) {
 
             base.inscripcionCompleta = removePhotoWatermarkArtifacts(parsed.inscripcionCompleta) || parsed.inscripcionCompleta.trim();
@@ -3255,8 +3278,21 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
         }
 
-        const ficha = buildFichaFromLocalText(txt);
-
+        const item = lapidasBatch[activeLapidaIndex];
+        const cached = item && focusedOcrCache.get(item);
+        let ficha;
+        if (cached && cached.text === txt) {
+            ficha = JSON.parse(JSON.stringify(cached.ficha));
+        } else if (cached || activeEngine === 'gemini') {
+            const persons = parseFocusedOcrText(txt);
+            if (!persons.length) { showToast('No se identificaron nombres o protocolos claros. Revisa el texto.', 'error'); return; }
+            ficha = buildFichaFromGeminiObject({personas:persons,estado:'Pendiente de revisión'},txt);
+        } else {
+            ficha = buildFichaFromLocalText(txt);
+        }
+        // Location and other manually entered information are independent of OCR.
+        ficha.codigoOriginal = fieldCodigoOriginal.value.trim() || ficha.codigoOriginal;
+        ficha.serialManual = fieldSerialManual.value.trim();
         applyFichaObjectToDOM(ficha);
 
         saveActiveLapidaState();
@@ -4382,12 +4418,13 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
                 try {
                     const views = [];
                     // Overlapping full-width bands, no assumption about plaque position.
-                    for (const [from,to] of [[0,0.60],[0.40,1]]) {
+                    for (const [from,to] of [[0,0.60],[0.40,1],[0.20,0.85]]) {
                         const y = Math.floor(image.height * from);
                         const h = Math.max(1, Math.ceil(image.height * (to-from)));
                         const c = document.createElement('canvas');
                         c.width = image.width; c.height = Math.min(h,image.height-y);
                         const ctx = c.getContext('2d');
+                        if (from === 0.20) ctx.filter = 'grayscale(1) contrast(1.22)';
                         ctx.drawImage(image,0,y,image.width,c.height,0,0,c.width,c.height);
                         views.push({inlineData:{mimeType:'image/jpeg',data:c.toDataURL('image/jpeg',0.94).split(',')[1]}});
                     }
@@ -4402,14 +4439,14 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
         // Gemini 3.8 Flash es el modelo estable para la API Developer actual.
         const candidateModels = ['gemini-3.8-flash'];
 
-        const prompt = `Lee la placa funeraria en ${targetLanguage}. Recibes una fotografía completa y, si están disponibles, dos ampliaciones superpuestas de la MISMA fotografía. Úsalas conjuntamente; no dupliques personas. Primero examina visualmente cada línea de caligrafía, incluso letras ornamentales, y localiza nombres antes de buscar protocolos. Prioridad exclusiva: nombres de difuntos y protocolos de necropsia. No inventes ni completes caracteres.
+        const prompt = `Lee la placa funeraria en ${targetLanguage}. Recibes una fotografía completa y, si están disponibles, tres vistas de detalle superpuestas (la última con contraste reforzado) de la MISMA fotografía. Úsalas conjuntamente; no dupliques personas. Primero examina visualmente cada línea de caligrafía, incluso letras ornamentales, y localiza nombres antes de buscar protocolos. Prioridad exclusiva: nombres de difuntos y protocolos de necropsia. No inventes ni completes caracteres.
 - Persona identificada: copia el nombre completo visible, incluyendo líneas consecutivas del mismo nombre. Reconstruye el orden de lectura de nombres y apellidos repartidos en dos o tres líneas. Revisa letra por letra los apellidos y conserva acentos solo si son visibles. Ejemplo ficticio: Ana Lucía / Rojas Pérez corresponde a una persona, no dos. Una letra capital ornamentada no significa N.N. No confundas Cementerio Parque Serafín, rótulos, sexo, fechas ni dedicatorias con nombres.
 - N.N. explícito: nombre="N.N.", esNN=true. Identificador complementario únicamente el número de Protocolo Necropsia inequívocamente asociado, conservando ceros iniciales; si no existe, vacío.
 - Placa sin nombre con tabla Noticia Criminal / Protocolo Necropsia / Fecha Necropsia: registra N.N. y toma SOLO el número situado debajo de Protocolo Necropsia, en su misma columna. No uses número de noticia criminal, número superior de placa ni fechas. Ejemplos: fila 01686 | 02028 | 10 May 2026 => 02028; fila 01712 | 02057 | 11 Mayo 2026 => 02057. Si hay un nombre visible, no lo clasifiques N.N.; conserva el protocolo asociado en observaciones si existe.
 - Si un nombre tiene fragmentos legibles, conserva esos fragmentos y marca únicamente los caracteres dudosos con [ilegible], estado="Pendiente de revisión". No descartes el nombre completo por una letra dudosa. Si protocolo es dudoso, deja el protocolo vacío y estado="Pendiente de revisión". No deduzcas N.N. solo porque el nombre sea ilegible, salvo placa de protocolo sin nombre. Registra todas las personas visibles por separado.
 - Conserva los códigos de ubicación con # en codigoOriginal como metadatos independientes, nunca como identificadores de personas. Solo marca Libre si hay una L independiente inequívoca.
 - Deja nacimiento, fallecimiento, edad, dedicatoria y serialManual vacíos; no extraigas fechas. textoTranscrito e inscripcionCompleta solo contienen nombres, N.N. y protocolos legibles (o L). No agregues datos ajenos.
-Devuelve exclusivamente el JSON del esquema.`;
+Antes de devolver el JSON, verifica visualmente cada apellido contra las vistas originales y de contraste. No uses similitud fonética ni corrijas apellidos por frecuencia. textoTranscrito debe coincidir con personas, una persona por línea, usando N.N. - Protocolo: número cuando corresponda. Devuelve exclusivamente el JSON del esquema.`;
 
  
 
@@ -4941,6 +4978,8 @@ Devuelve exclusivamente el JSON del esquema.`;
                     finalExtracted = res.text;
 
                     finalFicha = res.ficha;
+                    const item = lapidasBatch[activeLapidaIndex];
+                    if (item) focusedOcrCache.set(item,{text:res.text,ficha:JSON.parse(JSON.stringify(res.ficha))});
 
                     progressBar.style.width = '100%';
 
@@ -5025,7 +5064,8 @@ Devuelve exclusivamente el JSON del esquema.`;
                 updateWordCount();
 
                 if (finalFicha) {
-
+                    if (finalFicha.codigoOriginal === '#FILA/0 #P0 G0' && fieldCodigoOriginal.value.trim()) finalFicha.codigoOriginal = fieldCodigoOriginal.value.trim();
+                    if (fieldSerialManual.value.trim()) finalFicha.serialManual = fieldSerialManual.value.trim();
                     applyFichaObjectToDOM(finalFicha);
 
                 }
