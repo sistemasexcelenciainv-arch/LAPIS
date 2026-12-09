@@ -9,14 +9,14 @@
     const styles = `
         #lapisReports {
             position: fixed; inset: 0; z-index: 910000; overflow-y: auto;
-            background: #f3f6fb; color: #172033;
+            background:radial-gradient(circle at 8% 3%,rgba(77,159,201,.08),transparent 28rem),#eef2f5;color:#24323d;
             font-family: Inter, Arial, sans-serif;
         }
         #lapisReports * { box-sizing: border-box; }
         .lr-shell { width: min(1180px, calc(100% - 36px)); margin: auto; padding: 28px 0 48px; }
         .lr-top { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:22px; }
         .lr-brand { display:flex; align-items:center; gap:12px; }
-        .lr-logo { width:46px; height:46px; display:grid; place-items:center; border-radius:14px; background:linear-gradient(135deg,#1d4ed8,#6366f1); color:white; font-size:22px; }
+        .lr-logo { width:46px; height:46px; display:grid; place-items:center; border-radius:14px; background:linear-gradient(145deg,#344c5b 0%,#17232d 72%); color:white; font-size:22px; }
         .lr-brand h1 { margin:0; font-size:22px; font-weight:850; }
         .lr-brand p { margin:3px 0 0; color:#7b879b; font-size:12px; }
         .lr-actions { display:flex; gap:8px; flex-wrap:wrap; }
@@ -28,11 +28,11 @@
         .lr-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:13px; margin-bottom:18px; }
         .lr-card { background:white; border:1px solid #e3e9f2; border-radius:17px; padding:18px; min-width:0; }
         .lr-card .lr-label { color:#7c899e; font-size:11px; font-weight:750; text-transform:uppercase; letter-spacing:.5px; }
-        .lr-card strong { display:block; color:#182b4b; font-size:29px; margin-top:9px; font-weight:850; }
+        .lr-card strong { display:block; color:#17232d; font-size:29px; margin-top:9px; font-weight:850; }
         .lr-card small { display:block; color:#8b97a9; font-size:11px; margin-top:4px; }
         .lr-layout { display:grid; grid-template-columns:minmax(0,1.55fr) minmax(280px,1fr); gap:16px; align-items:start; }
         .lr-section { background:white; border:1px solid #e3e9f2; border-radius:18px; padding:20px; margin-bottom:16px; min-width:0; }
-        .lr-section h2 { margin:0; color:#1b2c49; font-size:15px; font-weight:850; }
+        .lr-section h2 { margin:0; color:#17232d; font-size:15px; font-weight:850; }
         .lr-section p { margin:5px 0 0; color:#8a96a8; font-size:11px; }
         .lr-legend { display:flex; gap:14px; flex-wrap:wrap; margin-top:15px; color:#68768c; font-size:11px; }
         .lr-dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:5px; }
@@ -40,9 +40,9 @@
         .lr-month { height:100%; min-width:0; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; gap:7px; }
         .lr-barbox { height:175px; width:100%; display:flex; flex-direction:column; justify-content:flex-end; align-items:stretch; max-width:30px; }
         .lr-bar { width:100%; min-height:0; }
-        .lr-bar.nn { background:#f59e0b; border-radius:4px 4px 0 0; }
-        .lr-bar.identified { background:#3b82f6; }
-        .lr-bar.vault { background:#94a3b8; border-radius:4px 4px 0 0; }
+        .lr-bar.nn { background:#d9a441; border-radius:4px 4px 0 0; }
+        .lr-bar.identified { background:#4d9fc9; }
+        .lr-bar.vault { background:#71818e; border-radius:4px 4px 0 0; }
         .lr-month span { color:#8995a7; font-size:9px; white-space:nowrap; transform:rotate(-25deg); transform-origin:center top; }
         .lr-movements { display:flex; flex-direction:column; gap:0; margin-top:13px; }
         .lr-movement { display:grid; grid-template-columns:32px minmax(0,1fr); gap:10px; padding:12px 0; border-bottom:1px solid #eef1f6; }
@@ -279,9 +279,9 @@
                     <h2>Crecimiento de registros</h2>
                     <p>Creaciones por mes durante los últimos 12 meses, según la fecha de registro en la base de datos.</p>
                     <div class="lr-legend">
-                        <span><i class="lr-dot" style="background:#3b82f6"></i>Personas identificadas</span>
-                        <span><i class="lr-dot" style="background:#f59e0b"></i>Personas N.N.</span>
-                        <span><i class="lr-dot" style="background:#94a3b8"></i>Bóvedas</span>
+                        <span><i class="lr-dot" style="background:#4d9fc9"></i>Personas identificadas</span>
+                        <span><i class="lr-dot" style="background:#d9a441"></i>Personas N.N.</span>
+                        <span><i class="lr-dot" style="background:#71818e"></i>Bóvedas</span>
                     </div>
                     ${growth.length ? '<div class="lr-chart">' + renderChart(growth) + '</div>' : '<div class="lr-empty">No hay datos de crecimiento disponibles.</div>'}
                 </section>
