@@ -34,14 +34,6 @@ function readBody(req) {
     return body;
 }
 
-module.exports.config = {
-    api: {
-        bodyParser: {
-            sizeLimit: "3mb"
-        }
-    }
-};
-
 module.exports = async function handler(req, res) {
     res.setHeader("Cache-Control", "no-store, max-age=0");
     res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -235,5 +227,13 @@ Usa cadenas vacías cuando no exista un dato. Usa estado "Parcialmente legible" 
         return res.status(500).json({
             error: "No fue posible completar el análisis en la nube."
         });
+    }
+};
+
+module.exports.config = {
+    api: {
+        bodyParser: {
+            sizeLimit: "3mb"
+        }
     }
 };
