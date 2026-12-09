@@ -1274,6 +1274,7 @@ const fieldIdentificadorComplementario =
         }
 
         localStorage.setItem(API_KEY_STORAGE, val);
+        setEngine('gemini');
 
         refreshApiKeyButtonUI();
 
@@ -1286,6 +1287,7 @@ const fieldIdentificadorComplementario =
     btnRemoveApiKey.addEventListener('click', () => {
 
         localStorage.removeItem(API_KEY_STORAGE);
+        setEngine('paddleocr');
 
         personalApiKeyInput.value = '';
 
@@ -2964,6 +2966,8 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
         if (watermarkCode) ficha.codigoOriginal = watermarkCode;
 
         const inscriptionText = removePhotoWatermarkArtifacts(text);
+        const explicitNN = readExplicitNN(inscriptionText);
+        if (explicitNN.length) return buildFichaFromGeminiObject({personas:explicitNN,estado:'Pendiente de revisión',codigoOriginal:watermarkCode||''},text);
 
         // Priorizar múltiples registros solo cuando cada persona tiene un patrón explícito.
         const multiplePeople = extractMultiplePeopleFromLocalText(inscriptionText);
@@ -3129,7 +3133,43 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
     // Reuse structured OCR instead of running the legacy free-text parser on its output.
     const focusedOcrCache = new WeakMap();
+    function normalizeProtocol(value) {
+        const m = String(value ?? '').trim().match(/^(?:protocolo(?:\s+(?:de\s+)?necropsia)?\s*[:#-]?\s*)?(\d+(?:[-/]\d+)?)$/i);
+        return m ? m[1] : '';
+    }
+    function readExplicitNN(text) {
+        const rows = String(text || '').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+        const found=[];
+        const nnPattern=/^(?:N\s*[.·]?\s*N\s*[.·]?|(?:persona\s+)?no\s+identificad[oa])(?:\s*[-:]?\s*(?:hombre|mujer|masculino|femenino))?(?:\s*[-:]\s*|\s+)?(.*)$/i;
+        for(let i=0;i<rows.length;i++){
+            const m=rows[i].match(nnPattern);
+            if(!m || (m[1] && !/^(?:protocolo|\d|[.·])/i.test(m[1]))) continue;
+            let id=normalizeProtocol(m[1]);
+            if(!id && /^protocolo\b/i.test(rows[i+1]||'')) {
+                id=normalizeProtocol(rows[i+1]) || (/^protocolo(?:\s+(?:de\s+)?necropsia)?\s*:?\s*$/i.test(rows[i+1]) ? normalizeProtocol(rows[i+2]) : '');
+            }
+            found.push({nombre:'N.N.',esNN:true,identificadorComplementario:id});
+        }
+        const protocols=[];
+        for(let i=0;i<rows.length;i++){
+            const row=rows[i];
+            if(/^protocolo(?:\s+(?:de\s+)?necropsia)?\s*:?\s*$/i.test(row)){
+                const id=normalizeProtocol(rows[i+1]); if(id) protocols.push(id);
+            } else if(/^protocolo\b/i.test(row)){
+                const id=normalizeProtocol(row); if(id) protocols.push(id);
+            } else if(/noticia\s+criminal.*protocolo.*fecha/i.test(row)){
+                const m=(rows[i+1]||'').match(/^(\d+)\s*[|;\t ]+\s*(\d+)\s*[|;\t ]+\s*\d{1,2}(?:\D|$)/);
+                if(m) protocols.push(m[2]);
+            }
+        }
+        const unique=[...new Set(protocols)];
+        if(found.length===1 && !found[0].identificadorComplementario && unique.length===1) found[0].identificadorComplementario=unique[0];
+        if(!found.length && unique.length===1 && /noticia\s+criminal/i.test(text) && /fecha\s+(?:de\s+)?necropsia/i.test(text)) found.push({nombre:'N.N.',esNN:true,identificadorComplementario:unique[0]});
+        return found;
+    }
     function parseFocusedOcrText(text) {
+        const explicit=readExplicitNN(text);
+        if(explicit.length) return explicit;
         const rows = String(text || '').split(/\n/).map(x => x.trim()).filter(Boolean);
         const persons = [];
         for (const row of rows) {
@@ -3193,15 +3233,15 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
             base.peopleRecords = parsed.personas.map(person => {
                 const rawName = String(person.nombre || '').replace(/\s+/g,' ').trim();
-                const esNN = (person.esNN === true && (!rawName || /^N\s*\.?\s*N\s*\.?(?:\s+(?:HOMBRE|MASCULINO|MUJER|FEMENINO))?$/i.test(rawName))) ||
-                    /^N\s*\.?\s*N\s*\.?(?:\s+(?:HOMBRE|MASCULINO|MUJER|FEMENINO))?$/i.test(rawName);
-
+                const explicit = readExplicitNN(rawName);
+                const esNN = explicit.length > 0 || (person.esNN === true && (!rawName || /^(?:protocolo|masculino|femenino|no identificado|\d)/i.test(rawName)));
+                const structuredId = normalizeProtocol(person.identificadorComplementario);
+                const evidence = readExplicitNN(fallbackText);
+                const evidenceId = parsed.personas.length===1 && evidence.length===1 ? evidence[0].identificadorComplementario : '';
                 return {
                     nombre: esNN ? 'N.N.' : rawName,
                     es_nn: esNN,
-                    identificador_complementario: esNN
-                        ? ((/^\d+$/.test(String(person.identificadorComplementario || '').trim()) ? String(person.identificadorComplementario).trim() : null))
-                        : null,
+                    identificador_complementario: esNN ? (structuredId || explicit[0]?.identificadorComplementario || evidenceId || null) : null,
                     nacimiento: '',
                     fallecimiento: '',
                     edad: '',
@@ -3211,6 +3251,10 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
         }
 
+        const evidenceNN = readExplicitNN(fallbackText);
+        if (evidenceNN.length === 1 && base.peopleRecords.length === 1 && !base.peopleRecords[0].es_nn && /^(?:protocolo|no identificad|masculino|femenino|noticia criminal|\d)/i.test(base.peopleRecords[0].nombre)) {
+            return buildFichaFromGeminiObject({...parsed,personas:evidenceNN,estado:'Pendiente de revisión'},fallbackText);
+        }
         if (!base.peopleRecords.some(p => p.nombre)) {
             const recovered = parseFocusedOcrText(fallbackText);
             if (recovered.length) return buildFichaFromGeminiObject({...parsed,personas:recovered,estado:'Pendiente de revisión'},fallbackText);
@@ -4639,9 +4683,9 @@ Antes de devolver el JSON, verifica visualmente cada apellido contra las vistas 
 
         const ficha = buildFichaFromGeminiObject(parsed, text);
 
-        ficha.extractedText = text;
-
-        return { text, ficha };
+        const normalizedText = ficha.estado === 'Libre' ? (text || 'L') : ficha.peopleRecords.filter(p=>p.nombre).map(p=>p.es_nn ? 'N.N.'+(p.identificador_complementario ? ' - Protocolo: '+p.identificador_complementario : '') : p.nombre).join('\n') || text;
+        ficha.extractedText = normalizedText;
+        return { text:normalizedText, ficha };
 
     }
 
@@ -5074,7 +5118,10 @@ Antes de devolver el JSON, verifica visualmente cada apellido contra las vistas 
 
                 renderBatchTray();
 
-                if (finalFicha?.estado === 'Libre') {
+                if (finalFicha?.estado === 'Pendiente de revisión') {
+                    showToast('Ficha rellenada con datos disponibles. Revisa los campos dudosos.', 'info');
+                    liveBadge.textContent = 'Revisión necesaria';
+                } else if (finalFicha?.estado === 'Libre') {
 
                     showToast('Placa con "L" detectada: marcada automáticamente como Bóveda Libre.', 'info');
 
