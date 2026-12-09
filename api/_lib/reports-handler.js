@@ -1,4 +1,4 @@
-const { getSupabaseAdmin } = require("./_lib/supabase-admin");
+const { getSupabaseAdmin } = require("./supabase-admin");
 
 function parseCookies(req) {
     return Object.fromEntries((req.headers.cookie || "").split(";").map(part => {
