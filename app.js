@@ -2004,6 +2004,7 @@ const fieldIdentificadorComplementario =
         let completedCount = 0;
 
         let failedHandwritingCount = 0;
+        const ocrErrors = [];
 
         const selectedLang = languageSelect.value;
 
@@ -2021,7 +2022,7 @@ const fieldIdentificadorComplementario =
 
             // Concurrencia de 2 para evitar bloqueos por límite de peticiones (429) en cuentas gratuitas
 
-            const concurrency = activeEngine === 'gemini' ? 2 : 1;
+            const concurrency = 1;
 
             let cursor = 0;
 
@@ -2038,6 +2039,7 @@ const fieldIdentificadorComplementario =
                     try {
 
                         const result = await processSingleLapidaItem(item, selectedLang);
+                        item.ocrError = '';
 
                         const previous = item.ficha || {};
                         item.ficha = {...result.ficha, extractedText:result.text, codigoOriginal:result.ficha.codigoOriginal === '#FILA/0 #P0 G0' ? (previous.codigoOriginal || result.ficha.codigoOriginal) : result.ficha.codigoOriginal, serialManual:previous.serialManual || result.ficha.serialManual};
@@ -2050,6 +2052,8 @@ const fieldIdentificadorComplementario =
                         if (activeEngine === 'gemini' || activeEngine === 'paddleocr') {
 
                             failedHandwritingCount++;
+                            ocrErrors.push({idx:idx+1,message:describeOcrFailure(itemErr)});
+                            item.ocrError = describeOcrFailure(itemErr);
 
                             const previousFicha = item.ficha || createEmptyFichaState();
 
@@ -2095,9 +2099,9 @@ const fieldIdentificadorComplementario =
 
             if (failedHandwritingCount > 0) {
 
-                showToast(`${failedHandwritingCount} imagen(es) requieren reintento o revisión. Revisa la conexión e inténtalo de nuevo.`, 'error');
+                showToast(`${failedHandwritingCount} fallidas. Lápida ${ocrErrors[0]?.idx}: ${ocrErrors[0]?.message || 'Error desconocido'}`, 'error');
 
-                liveBadge.textContent = `${total - failedHandwritingCount} de ${total} imágenes procesadas`;
+                liveBadge.textContent = `${total - failedHandwritingCount}/${total} · ${ocrErrors.map(e=>`#${e.idx}: ${e.message}`).join(' | ')}`;
 
             } else {
 
@@ -2360,11 +2364,11 @@ const fieldIdentificadorComplementario =
 
         const readyMessages = {
 
-            gemini: 'OCR V5 · Gemini multimodal listo. La imagen se envía a Gemini para su lectura.',
+            gemini: 'OCR V6 · Gemini multimodal listo. La imagen se envía a Gemini para su lectura.',
 
             tesseract: 'OCR clásico local listo.',
 
-            paddleocr: 'OCR V5 · OCR español para cursiva listo. La lectura se procesa en este navegador.'
+            paddleocr: 'OCR V6 · OCR español para cursiva listo. La lectura se procesa en este navegador.'
 
         };
 
@@ -4444,6 +4448,9 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
     // --- MOTOR 1 ULTRARRÁPIDO: LECTURA + ESTRUCTURACIÓN CON TIMEOUT DE 18S ---
 
+    function describeOcrFailure(error) {
+        return String(error?.message || 'Error desconocido').replace(/AIza[\w-]+/g,'[clave oculta]').slice(0,180);
+    }
     async function extractAndFillWithGeminiSingleCall(fastImgObj, langCode, apiKey) {
 
         const langMap = {
@@ -4531,6 +4538,7 @@ Si es una placa exclusivamente de protocolo, devuelve siempre personas con nombr
             generationConfig: {
 
                 temperature: 0,
+                thinkingConfig: { thinkingLevel: 'LOW' },
 
                 responseMimeType: "application/json",
 
@@ -4602,11 +4610,11 @@ Si es una placa exclusivamente de protocolo, devuelve siempre personas con nombr
 
         for (const modelName of candidateModels) {
 
-            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`;
 
             const controller = new AbortController();
 
-            const timeoutId = setTimeout(() => controller.abort(), 30000);
+            const timeoutId = setTimeout(() => controller.abort(), 90000);
 
  
 
@@ -4616,7 +4624,7 @@ Si es una placa exclusivamente de protocolo, devuelve siempre personas con nombr
 
                     method: 'POST',
 
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
 
                     body: JSON.stringify(payload),
 
@@ -4638,7 +4646,7 @@ Si es una placa exclusivamente de protocolo, devuelve siempre personas con nombr
 
                 const errData = await res.json().catch(() => ({}));
 
-                lastApiError = errData?.error?.message || `HTTP ${res.status}`;
+                lastApiError = `HTTP ${res.status}: ${errData?.error?.message || 'Gemini rechazó la solicitud'}`;
 
                 // Si el modelo devuelve 404 (no disponible), intenta el siguiente modelo automáticamente
 
@@ -4652,7 +4660,7 @@ Si es una placa exclusivamente de protocolo, devuelve siempre personas con nombr
 
                 if (fetchErr.name === 'AbortError') {
 
-                    throw new Error('Gemini tardó más de 30 segundos. Comprueba tu conexión o vuelve a intentar con una foto más nítida.');
+                    throw new Error('Gemini superó el límite de 90 segundos.');
 
                 }
 
@@ -4685,7 +4693,7 @@ Si es una placa exclusivamente de protocolo, devuelve siempre personas con nombr
         const jsonStr = (result?.candidates?.[0]?.content?.parts || []).filter(p=>!p.thought && typeof p.text==='string').map(p=>p.text).join('').trim();
         if (!jsonStr) throw new Error('Gemini no devolvió datos legibles. Reintenta el escaneo.');
 
-        const parsed = JSON.parse(jsonStr);
+        let parsed; try { parsed = JSON.parse(jsonStr); } catch { throw new Error('Gemini devolvió JSON inválido o incompleto.'); }
 
         const text = (parsed.textoTranscrito || '').trim() || (Array.isArray(parsed.personas) ? parsed.personas.map(p => [p.nombre, p.identificadorComplementario].filter(Boolean).join(' ')).join('\n') : '');
 
