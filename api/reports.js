@@ -141,29 +141,49 @@ module.exports = async function handler(req, res) {
         const latestMovements = events.slice(0, 60).map(({ timestamp, ...event }) => event);
 
         const now = new Date();
-        const months = [];
-        for (let offset = 11; offset >= 0; offset--) {
-            const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - offset, 1));
-            months.push({
-                key: date.toISOString().slice(0, 7),
-                etiqueta: new Intl.DateTimeFormat("es-CO", { month: "short", year: "2-digit", timeZone: "UTC" }).format(date),
-                nn: 0,
-                identificadas: 0,
-                bovedas: 0
-            });
-        }
-        const monthMap = new Map(months.map(item => [item.key, item]));
+        const makeMonths = () => {
+            const months = [];
+            for (let offset = 11; offset >= 0; offset--) {
+                const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - offset, 1));
+                months.push({
+                    key: date.toISOString().slice(0, 7),
+                    etiqueta: new Intl.DateTimeFormat("es-CO", { month: "short", year: "2-digit", timeZone: "UTC" }).format(date),
+                    nn: 0,
+                    identificadas: 0,
+                    bovedas: 0
+                });
+            }
+            return months;
+        };
+        const growthByCemetery = {};
+        for (const cem of cementerios || []) growthByCemetery[String(cem.id)] = makeMonths();
+        const monthMaps = new Map(Object.entries(growthByCemetery).map(([id, rows]) =>
+            [id, new Map(rows.map(item => [item.key, item]))]
+        ));
+        const globalMonths = makeMonths();
+        const globalMonthMap = new Map(globalMonths.map(item => [item.key, item]));
+
         for (const person of fallecidos) {
-            if (!person.creado_en) continue;
-            const bucket = monthMap.get(String(person.creado_en).slice(0, 7));
-            if (!bucket) continue;
-            if (person.es_nn === true) bucket.nn++;
-            else bucket.identificadas++;
+            const vault = vaultById.get(String(person.sepultura_id));
+            if (!vault || !person.creado_en) continue;
+            const key = String(person.creado_en).slice(0, 7);
+            const id = String(vault.cementerio_id);
+            const bucket = monthMaps.get(id)?.get(key);
+            const globalBucket = globalMonthMap.get(key);
+            for (const target of [bucket, globalBucket]) {
+                if (!target) continue;
+                if (person.es_nn === true) target.nn++;
+                else target.identificadas++;
+            }
         }
         for (const vault of sepulturas) {
             if (!vault.creado_en) continue;
-            const bucket = monthMap.get(String(vault.creado_en).slice(0, 7));
+            const key = String(vault.creado_en).slice(0, 7);
+            const id = String(vault.cementerio_id);
+            const bucket = monthMaps.get(id)?.get(key);
+            const globalBucket = globalMonthMap.get(key);
             if (bucket) bucket.bovedas++;
+            if (globalBucket) globalBucket.bovedas++;
         }
 
         return res.status(200).json({
@@ -179,7 +199,8 @@ module.exports = async function handler(req, res) {
                 movimientos_disponibles: events.length
             },
             cementerios: cemeteries,
-            crecimiento: months,
+            crecimiento: globalMonths,
+            crecimiento_por_cementerio: growthByCemetery,
             movimientos: latestMovements
         });
     } catch (error) {
