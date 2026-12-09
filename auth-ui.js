@@ -25,9 +25,9 @@
             padding: 24px;
             overflow-y: auto;
             background:
-                radial-gradient(circle at 10% 10%, #dbeafe 0, transparent 35%),
-                radial-gradient(circle at 90% 90%, #e0e7ff 0, transparent 35%),
-                #f8fafc;
+                radial-gradient(circle at 10% 10%, rgba(77, 159, 201, .18) 0, transparent 35%),
+                radial-gradient(circle at 90% 90%, rgba(111, 143, 160, .16) 0, transparent 35%),
+                #eef2f5;
             font-family: Inter, Arial, sans-serif;
         }
 
@@ -40,30 +40,23 @@
             max-width: 430px;
             padding: 38px;
             background: white;
-            border: 1px solid #e2e8f0;
+            border: 1px solid #d3dde4;
             border-radius: 25px;
-            box-shadow: 0 24px 70px rgba(15, 23, 42, .12);
+            box-shadow: 0 24px 70px rgba(12, 23, 32, .24);
         }
 
         .lapis-logo {
-            width: 62px;
-            height: 62px;
-            margin: 0 auto 18px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 19px;
-            color: white;
-            font-size: 23px;
-            font-weight: 800;
-            letter-spacing: -1px;
-            background: linear-gradient(135deg, #1d4ed8, #6366f1);
-            box-shadow: 0 10px 25px rgba(79, 70, 229, .25);
+            display: block;
+            width: 174px;
+            height: 190px;
+            margin: 0 auto 10px;
+            object-fit: contain;
+            filter: drop-shadow(0 12px 18px rgba(16, 29, 39, .16));
         }
 
         .lapis-login-title {
             text-align: center;
-            color: #0f172a;
+            color: #1b2731;
             font-size: 29px;
             font-weight: 800;
             letter-spacing: -1px;
@@ -72,7 +65,7 @@
         .lapis-login-subtitle {
             margin: 8px 0 30px;
             text-align: center;
-            color: #64748b;
+            color: #637583;
             font-size: 13px;
             line-height: 1.6;
         }
@@ -84,7 +77,7 @@
         .lapis-field label {
             display: block;
             margin-bottom: 8px;
-            color: #334155;
+            color: #344653;
             font-size: 13px;
             font-weight: 700;
         }
@@ -102,8 +95,8 @@
         }
 
         .lapis-field input:focus {
-            border-color: #4f46e5;
-            box-shadow: 0 0 0 4px rgba(79, 70, 229, .10);
+            border-color: #4d9fc9;
+            box-shadow: 0 0 0 4px rgba(77, 159, 201, .14);
         }
 
         .lapis-password-wrap {
@@ -131,10 +124,10 @@
             width: 100%;
             height: 50px;
             margin-top: 8px;
-            border: 0;
+            border: 1px solid #52788d;
             border-radius: 13px;
-            color: white;
-            background: linear-gradient(135deg, #1d4ed8, #4f46e5);
+            color: #f5fbff;
+            background: linear-gradient(135deg, #17232d, #344b5a);
             font-size: 14px;
             font-weight: 800;
             cursor: pointer;
@@ -143,11 +136,28 @@
 
         .lapis-submit:hover {
             transform: translateY(-1px);
+            background: linear-gradient(135deg, #263a48, #41667a);
+            box-shadow: 0 8px 20px rgba(52, 102, 128, .22);
         }
 
         .lapis-submit:disabled {
             cursor: wait;
             opacity: .65;
+        }
+        .lapis-spinner {
+            display:inline-block;
+            width:15px;
+            height:15px;
+            border:2px solid rgba(255,255,255,.35);
+            border-top-color:#fff;
+            border-radius:50%;
+            vertical-align:-3px;
+            margin-right:9px;
+            animation:lapisSpin .75s linear infinite;
+        }
+        @keyframes lapisSpin { to { transform:rotate(360deg); } }
+        @media(prefers-reduced-motion:reduce) {
+            .lapis-spinner { animation-duration:2s; }
         }
 
         .lapis-error {
@@ -165,7 +175,7 @@
         .lapis-login-footer {
             margin-top: 25px;
             padding-top: 19px;
-            border-top: 1px solid #f1f5f9;
+            border-top: 1px solid #e4ebef;
             text-align: center;
             color: #94a3b8;
             font-size: 11px;
@@ -177,9 +187,9 @@
             gap: 12px;
             padding: 9px 12px;
             margin-bottom: 15px;
-            border: 1px solid #e2e8f0;
+            border: 1px solid #d7e0e6;
             border-radius: 13px;
-            background: white;
+            background: #fbfdfe;
         }
 
         #lapisUserBar .lapis-user-info {
@@ -263,9 +273,7 @@ document.dispatchEvent(
 
         root.innerHTML = `
             <section class="lapis-login-card">
-                <div class="lapis-logo">L</div>
-
-                <div class="lapis-login-title">LAPIS</div>
+                <img class="lapis-logo" src="./assets/lapis-logo.svg" alt="LAPIS — identidad institucional">
 
                 <p class="lapis-login-subtitle">
                     Sistema de inventario de bóvedas.<br>
@@ -353,7 +361,7 @@ document.dispatchEvent(
             event.preventDefault();
 
             button.disabled = true;
-            button.textContent = "Verificando acceso...";
+            button.innerHTML = '<span class="lapis-spinner" aria-hidden="true"></span>Verificando acceso...';
 
             const username = root.querySelector("#lapisUsername")
                 .value.trim();
