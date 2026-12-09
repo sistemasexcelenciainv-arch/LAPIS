@@ -4,7 +4,7 @@
   "private": true,
   "description": "Backend de LAPIS",
   "engines": {
-    "node": ">=20"
+    "node": "22.x"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.0",
