@@ -4376,7 +4376,7 @@ Devuelve ÚNICAMENTE JSON válido, sin Markdown, con esta estructura:
 {"textoTranscrito":"","codigoOriginal":"","serialManual":"","estado":"Legible","personas":[{"nombre":"","esNN":false,"identificadorComplementario":"","nacimiento":"","fallecimiento":"","edad":"","dedicatoria":""}],"inscripcionCompleta":""}
 Usa cadenas vacías cuando un dato no aparezca. Usa estado "Parcialmente legible" cuando haya datos importantes dudosos.`;
 
-        const response = await fetch('/api/ocr-cloudflare', {
+        const response = await fetch('/api/vault-photo?mode=ocr', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             credentials: 'same-origin',
