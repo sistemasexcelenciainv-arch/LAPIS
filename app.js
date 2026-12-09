@@ -2093,7 +2093,7 @@ const fieldIdentificadorComplementario =
 
                 showToast(`${failedHandwritingCount} imagen(es) no se pudieron leer con OCR local. Revisa la conexión e inténtalo de nuevo.`, 'error');
 
-                liveBadge.textContent = `${total - failedHandwritingCount} de ${total} imágenes leídas localmente`;
+                liveBadge.textContent = `${total - failedHandwritingCount} de ${total} imágenes procesadas por el motor seleccionado`;
 
             } else {
 
@@ -2355,7 +2355,7 @@ const fieldIdentificadorComplementario =
 
         const readyMessages = {
 
-            gemini: 'Gemini multimodal listo. La imagen se envía a Gemini para su lectura.',
+            gemini: 'Gemini multimodal listo. La imagen se envía a Gemini para su lectura.',\n\n            cloudflare: 'OCR en nube listo. La imagen se analiza en Cloudflare Workers AI.',
 
             tesseract: 'OCR clásico local listo.',
 
@@ -2365,7 +2365,7 @@ const fieldIdentificadorComplementario =
 
         const helpMessages = {
 
-            gemini: 'Gemini necesita una clave API y recibe la imagen para analizarla.',
+            gemini: 'Gemini necesita una clave API y recibe la imagen para analizarla.',\n\n            cloudflare: 'Procesamiento en servidor Cloudflare. No requiere GPU ni clave API en cada computador.',
 
             tesseract: 'Procesamiento local; funciona mejor con texto impreso.',
 
@@ -2407,7 +2407,7 @@ const fieldIdentificadorComplementario =
 
  
 
-    btnEngineAI.addEventListener('click', () => setEngine('gemini'));
+    btnEngineAI.addEventListener('click', () => setEngine('gemini'));\n\n    document.getElementById('btnEngineCloudflare')?.addEventListener('click', () => setEngine('cloudflare'));
 
     btnEngineClassic.addEventListener('click', () => setEngine('tesseract'));
 
@@ -4351,6 +4351,46 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
  
 
+
+    // --- MOTOR OCR EN NUBE: CLOUDFLARE WORKERS AI ---
+    async function extractAndFillWithCloudflareSingleCall(fastImgObj, langCode) {
+        const langMap = { spa: 'español', eng: 'inglés', fra: 'francés', por: 'portugués' };
+        const targetLanguage = langMap[langCode] || 'español';
+        const prompt = `Analiza esta fotografía de una lápida o placa funeraria. El idioma principal es ${targetLanguage}.
+Prioridades:
+1. Transcribe los nombres completos de cada persona fallecida, conservando exactamente la ortografía visible.
+2. Identifica N.N. únicamente cuando aparezca explícitamente NN, N.N., N N o "no identificado". Nunca conviertas nombres reales en N.N.
+3. En placas con columnas "Noticia Criminal", "Protocolo Necropsia" y "Fecha Necropsia", lee el número que aparece DEBAJO de "Protocolo Necropsia". Inclúyelo literalmente en textoTranscrito e inscripcionCompleta. No lo confundas con el número de Noticia Criminal ni con el número de placa.
+4. Lee fechas y dedicatorias solo si son legibles. No inventes ni completes texto dudoso.
+5. Si hay varias personas, devuelve una entrada por persona. No combines nombres.
+6. No confundas códigos de ubicación (#PA, #GAL, #FIL) con nombres ni con el número de protocolo.
+Devuelve ÚNICAMENTE JSON válido, sin Markdown, con esta estructura:
+{"textoTranscrito":"","codigoOriginal":"","serialManual":"","estado":"Legible","personas":[{"nombre":"","esNN":false,"identificadorComplementario":"","nacimiento":"","fallecimiento":"","edad":"","dedicatoria":""}],"inscripcionCompleta":""}
+Usa cadenas vacías cuando un dato no aparezca. Usa estado "Parcialmente legible" cuando haya datos importantes dudosos.`;
+
+        const response = await fetch('/api/ocr-cloudflare', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ imageDataUrl: fastImgObj.dataUrl })
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.error || `Cloudflare AI respondió HTTP ${response.status}`);
+
+        const raw = String(payload.text || '').trim();
+        const match = raw.match(/\\{[\\s\\S]*\\}/);
+        if (!match) throw new Error('Cloudflare no devolvió una ficha estructurada. Reintenta con una foto más nítida.');
+
+        let parsed;
+        try { parsed = JSON.parse(match[0]); }
+        catch { throw new Error('La respuesta de Cloudflare no llegó en formato JSON válido.'); }
+
+        const text = String(parsed.textoTranscrito || parsed.inscripcionCompleta || raw).trim();
+        const ficha = buildFichaFromGeminiObject(parsed, text);
+        ficha.extractedText = text;
+        return { text, ficha, usage: payload.usage || null };
+    }
+
     // --- MOTOR 1 ULTRARRÁPIDO: LECTURA + ESTRUCTURACIÓN CON TIMEOUT DE 18S ---
 
     async function extractAndFillWithGeminiSingleCall(fastImgObj, langCode, apiKey) {
@@ -4759,7 +4799,16 @@ Devuelve únicamente el objeto JSON solicitado, con la transcripción íntegra y
 
         const apiKey = activeEngine === 'gemini' ? getGeminiApiKey() : '';
 
-        if (activeEngine === 'gemini' && apiKey) {
+        if (activeEngine === 'cloudflare') {
+            const fastImg = await prepareFastImageDataUrl(item.dataUrl, {
+                brightness: item.brightness ?? 100,
+                contrast: item.contrast ?? 100,
+                rotation: item.rotation ?? 0,
+                maxDimension: 1280,
+                applyAdaptivePreprocess: false
+            });
+            return await extractAndFillWithCloudflareSingleCall(fastImg, selectedLang);
+        } else if (activeEngine === 'gemini' && apiKey) {
 
             const fastImg = await prepareFastImageDataUrl(item.dataUrl, {
 
@@ -4889,7 +4938,28 @@ Devuelve únicamente el objeto JSON solicitado, con la transcripción íntegra y
 
  
 
-            if (activeEngine === 'gemini') {
+            if (activeEngine === 'cloudflare') {
+
+                const cloudImgObj = await prepareFastImageDataUrl(currentImageSource, {
+                    brightness: imgBrightness,
+                    contrast: imgContrast,
+                    rotation: imgRotation,
+                    maxDimension: 1280,
+                    applyAdaptivePreprocess: false
+                });
+
+                progressBar.style.width = '45%';
+                progressPercent.textContent = '45%';
+                statusText.lastChild.textContent = ' Analizando en Cloudflare Workers AI...';
+
+                const res = await extractAndFillWithCloudflareSingleCall(cloudImgObj, selectedLang);
+                finalExtracted = res.text;
+                finalFicha = res.ficha;
+
+                progressBar.style.width = '100%';
+                progressPercent.textContent = '100%';
+
+            } else if (activeEngine === 'gemini') {
 
                 const fastImgObj = await prepareFastImageDataUrl(currentImageSource, {
 
