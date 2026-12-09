@@ -3125,7 +3125,10 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
     function buildFichaFromGeminiObject(parsed, fallbackText) {
 
-        const base = buildFichaFromLocalText(fallbackText);
+        const base = createEmptyFichaState();
+        base.extractedText = fallbackText || '';
+        base.inscripcionCompleta = fallbackText || '';
+        base.estado = 'Pendiente de revisión';
 
         if (!parsed || typeof parsed !== 'object') return base;
 
@@ -3137,7 +3140,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
         }
 
-        if (parsed.serialManual) base.serialManual = parsed.serialManual.trim();
+        base.serialManual = '';
 
  
 
@@ -3149,7 +3152,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
             : '';
 
-        if (/^libre$/i.test(aiEstado) || /^l$/i.test(firstNombre) || isFreeVaultMarker(fallbackText)) {
+        if (/^libre$/i.test(aiEstado) || /^l$/i.test(firstNombre) ) {
 
             base.estado = 'Libre';
 
@@ -3178,12 +3181,12 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
                     nombre: esNN ? 'N.N.' : rawName,
                     es_nn: esNN,
                     identificador_complementario: esNN
-                        ? (String(person.identificadorComplementario || '').trim() || null)
+                        ? ((/^\d+$/.test(String(person.identificadorComplementario || '').trim()) ? String(person.identificadorComplementario).trim() : null))
                         : null,
-                    nacimiento: String(person.nacimiento || '').trim(),
-                    fallecimiento: String(person.fallecimiento || '').trim(),
-                    edad: String(person.edad || '').trim(),
-                    dedicatoria: String(person.dedicatoria || '').trim()
+                    nacimiento: '',
+                    fallecimiento: '',
+                    edad: '',
+                    dedicatoria: ''
                 };
             });
 
@@ -3195,7 +3198,8 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
         }
 
-        base.isCompleted = true;
+        base.estado = aiEstado === 'Pendiente de revisión' || !base.peopleRecords.some(p => p.nombre) ? 'Pendiente de revisión' : 'Legible';
+        base.isCompleted = base.estado !== 'Pendiente de revisión';
 
         return base;
 
@@ -4376,20 +4380,14 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
         // Gemini 3.8 Flash es el modelo estable para la API Developer actual.
         const candidateModels = ['gemini-3.8-flash'];
 
-        const prompt = `Actúa como transcriptor documental especializado en inscripciones funerarias. Lee la fotografía completa en ${targetLanguage}, respetando el orden y los saltos de línea. Transcribe literalmente lo visible: nombres completos, nombres parcialmente legibles, fechas, edades, dedicatorias, seriales y códigos impresos o superpuestos.
-
-REGLAS DE EXACTITUD:
-- No inventes, completes ni corrijas apellidos, fechas, números o palabras que no sean legibles. Si un fragmento no puede leerse, conserva el fragmento reconocible y marca la duda en la transcripción con [ilegible].
-- No confundas una inicial, una letra dentro de un nombre ni parte de una dedicatoria con una marca de bóveda libre.
-- Solo usa estado="Libre" cuando exista una L independiente que identifique claramente la bóveda como libre, después de separar los códigos de ubicación y demás texto.
-- Extrae códigos como #FILA/0 #P0 G0 o ##FIL=2 #GAL=1 #PA=29 en codigoOriginal, no como nombre ni como observación.
-- Registra TODAS las personas visibles, una por objeto en personas. No unas dos personas en un solo nombre.
-- Cuando la inscripción indique explícitamente N.N., N N, NN o "no identificado", devuelve nombre="N.N." y esNN=true. Si aparece un identificador complementario junto al N.N., cópialo exactamente en identificadorComplementario; si no existe o no se lee, déjalo vacío. No clasifiques como N.N. a una persona identificada.
-- Conserva los nombres incompletos como aparecen; no los conviertas en N.N.
-- Usa cadenas vacías para los campos que no aparezcan. No deduzcas fechas de nacimiento o fallecimiento a partir de una edad.
-- Usa estado="Parcialmente legible" si hay información importante que no puede leerse con seguridad.
-
-Devuelve únicamente el objeto JSON solicitado, con la transcripción íntegra y los campos estructurados.`;
+        const prompt = `Lee la placa funeraria en ${targetLanguage}. Prioridad exclusiva: nombres de difuntos y protocolos de necropsia. No inventes ni completes caracteres.
+- Persona identificada: copia el nombre completo visible, incluyendo líneas consecutivas del mismo nombre. No confundas Cementerio Parque Serafín, rótulos, sexo, fechas ni dedicatorias con nombres.
+- N.N. explícito: nombre="N.N.", esNN=true. Identificador complementario únicamente el número de Protocolo Necropsia inequívocamente asociado, conservando ceros iniciales; si no existe, vacío.
+- Placa sin nombre con tabla Noticia Criminal / Protocolo Necropsia / Fecha Necropsia: registra N.N. y toma SOLO el número situado debajo de Protocolo Necropsia, en su misma columna. No uses número de noticia criminal, número superior de placa ni fechas. Ejemplos: fila 01686 | 02028 | 10 May 2026 => 02028; fila 01712 | 02057 | 11 Mayo 2026 => 02057. Si hay un nombre visible, no lo clasifiques N.N.; conserva el protocolo asociado en observaciones si existe.
+- Si protocolo o nombre es dudoso, deja el dato vacío y estado="Pendiente de revisión". No deduzcas N.N. solo porque el nombre sea ilegible, salvo placa de protocolo sin nombre. Registra todas las personas visibles por separado.
+- Conserva los códigos de ubicación con # en codigoOriginal como metadatos independientes, nunca como identificadores de personas. Solo marca Libre si hay una L independiente inequívoca.
+- Deja nacimiento, fallecimiento, edad, dedicatoria y serialManual vacíos; no extraigas fechas. textoTranscrito e inscripcionCompleta solo contienen nombres, N.N. y protocolos legibles (o L). No agregues datos ajenos.
+Devuelve exclusivamente el JSON del esquema.`;
 
  
 
