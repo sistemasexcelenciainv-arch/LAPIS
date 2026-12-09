@@ -300,7 +300,7 @@
         panel.querySelector("#lrRefresh").disabled = true;
         panel.querySelector("#lrContent").innerHTML = '<div class="lr-empty">Consultando registros de Supabase...</div>';
         try {
-            const response = await fetch("/api/reports", {
+            const response = await fetch("/api/dashboard-summary?mode=reports", {
                 method:"GET", credentials:"same-origin", cache:"no-store"
             });
             const result = await response.json().catch(() => ({}));
