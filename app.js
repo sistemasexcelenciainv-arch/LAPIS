@@ -2039,7 +2039,8 @@ const fieldIdentificadorComplementario =
 
                         const result = await processSingleLapidaItem(item, selectedLang);
 
-                        item.ficha = result.ficha;
+                        const previous = item.ficha || {};
+                        item.ficha = {...result.ficha, extractedText:result.text, codigoOriginal:result.ficha.codigoOriginal === '#FILA/0 #P0 G0' ? (previous.codigoOriginal || result.ficha.codigoOriginal) : result.ficha.codigoOriginal, serialManual:previous.serialManual || result.ficha.serialManual};
                         if (activeEngine === 'gemini') focusedOcrCache.set(item,{text:result.text,ficha:JSON.parse(JSON.stringify(result.ficha))});
 
                     } catch (itemErr) {
@@ -2332,6 +2333,7 @@ const fieldIdentificadorComplementario =
 
     function setEngine(engine) {
 
+        if (isScanning) return;
         activeEngine = engine;
 
         const selectedClass = 'engine-tab py-2 px-3 rounded-xl text-xs font-semibold bg-white text-brand-700 shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer';
@@ -2358,11 +2360,11 @@ const fieldIdentificadorComplementario =
 
         const readyMessages = {
 
-            gemini: 'Gemini multimodal listo. La imagen se envía a Gemini para su lectura.',
+            gemini: 'OCR V5 · Gemini multimodal listo. La imagen se envía a Gemini para su lectura.',
 
             tesseract: 'OCR clásico local listo.',
 
-            paddleocr: 'OCR español para cursiva listo. La lectura se procesa en este navegador.'
+            paddleocr: 'OCR V5 · OCR español para cursiva listo. La lectura se procesa en este navegador.'
 
         };
 
@@ -2514,7 +2516,7 @@ function loadPersonIntoInputs(index) {
 
  
 
-    const esNN = p.es_nn === true;
+    const esNN = p.es_nn === true || readExplicitNN(p.nombre || '').length > 0;
 
  
 
@@ -2546,13 +2548,13 @@ function loadPersonIntoInputs(index) {
 
     fieldTieneIdentificador.value =
 
-        p.identificador_complementario ? 'si' : 'no';
+        (p.identificador_complementario || readExplicitNN(p.nombre || '')[0]?.identificadorComplementario) ? 'si' : 'no';
 
  
 
     fieldIdentificadorComplementario.value =
 
-        p.identificador_complementario || '';
+        p.identificador_complementario || readExplicitNN(p.nombre || '')[0]?.identificadorComplementario || '';
 
  
 
@@ -3234,7 +3236,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
             base.peopleRecords = parsed.personas.map(person => {
                 const rawName = String(person.nombre || '').replace(/\s+/g,' ').trim();
                 const explicit = readExplicitNN(rawName);
-                const esNN = explicit.length > 0 || (person.esNN === true && (!rawName || /^(?:protocolo|masculino|femenino|no identificado|\d)/i.test(rawName)));
+                const esNN = explicit.length > 0 || (person.esNN === true && (!rawName || /^(?:protocolo|masculino|femenino|hombre|mujer|no identificado|sin identificar|\d)/i.test(rawName)));
                 const structuredId = normalizeProtocol(person.identificadorComplementario);
                 const evidence = readExplicitNN(fallbackText);
                 const evidenceId = parsed.personas.length===1 && evidence.length===1 ? evidence[0].identificadorComplementario : '';
@@ -3252,6 +3254,11 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
         }
 
         const evidenceNN = readExplicitNN(fallbackText);
+        if (base.peopleRecords.length === 1 && evidenceNN.length === 1 && evidenceNN[0].identificadorComplementario && base.peopleRecords[0].es_nn) {
+            const person = base.peopleRecords[0];
+            if (person.identificador_complementario && person.identificador_complementario !== evidenceNN[0].identificadorComplementario) { person.identificador_complementario = null; parsed = {...parsed,estado:'Pendiente de revisión'}; }
+            else person.identificador_complementario = evidenceNN[0].identificadorComplementario;
+        }
         if (evidenceNN.length === 1 && base.peopleRecords.length === 1 && !base.peopleRecords[0].es_nn && /^(?:protocolo|no identificad|masculino|femenino|noticia criminal|\d)/i.test(base.peopleRecords[0].nombre)) {
             return buildFichaFromGeminiObject({...parsed,personas:evidenceNN,estado:'Pendiente de revisión'},fallbackText);
         }
@@ -3265,7 +3272,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
         }
 
-        base.estado = aiEstado === 'Pendiente de revisión' || /ilegible/i.test(aiEstado) || !base.peopleRecords.some(p => p.nombre) || base.peopleRecords.some(p => /\[ilegible\]/i.test(p.nombre)) ? 'Pendiente de revisión' : 'Legible';
+        base.estado = parsed.estado === 'Pendiente de revisión' || aiEstado === 'Pendiente de revisión' || /ilegible/i.test(aiEstado) || !base.peopleRecords.some(p => p.nombre) || base.peopleRecords.some(p => /\[ilegible\]/i.test(p.nombre)) ? 'Pendiente de revisión' : 'Legible';
         base.isCompleted = base.estado !== 'Pendiente de revisión';
 
         return base;
@@ -4490,7 +4497,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 - Si un nombre tiene fragmentos legibles, conserva esos fragmentos y marca únicamente los caracteres dudosos con [ilegible], estado="Pendiente de revisión". No descartes el nombre completo por una letra dudosa. Si protocolo es dudoso, deja el protocolo vacío y estado="Pendiente de revisión". No deduzcas N.N. solo porque el nombre sea ilegible, salvo placa de protocolo sin nombre. Registra todas las personas visibles por separado.
 - Conserva los códigos de ubicación con # en codigoOriginal como metadatos independientes, nunca como identificadores de personas. Solo marca Libre si hay una L independiente inequívoca.
 - Deja nacimiento, fallecimiento, edad, dedicatoria y serialManual vacíos; no extraigas fechas. textoTranscrito e inscripcionCompleta solo contienen nombres, N.N. y protocolos legibles (o L). No agregues datos ajenos.
-Antes de devolver el JSON, verifica visualmente cada apellido contra las vistas originales y de contraste. No uses similitud fonética ni corrijas apellidos por frecuencia. textoTranscrito debe coincidir con personas, una persona por línea, usando N.N. - Protocolo: número cuando corresponda. Devuelve exclusivamente el JSON del esquema.`;
+Si es una placa exclusivamente de protocolo, devuelve siempre personas con nombre N.N., esNN true e identificadorComplementario igual al protocolo, nunca solo el número en textoTranscrito. Antes de devolver el JSON, verifica visualmente cada apellido contra las vistas originales y de contraste. No uses similitud fonética ni corrijas apellidos por frecuencia. textoTranscrito debe coincidir con personas, una persona por línea, usando N.N. - Protocolo: número cuando corresponda. Devuelve exclusivamente el JSON del esquema.`;
 
  
 
@@ -4675,7 +4682,8 @@ Antes de devolver el JSON, verifica visualmente cada apellido contra las vistas 
 
         const result = await response.json();
 
-        const jsonStr = result?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+        const jsonStr = (result?.candidates?.[0]?.content?.parts || []).filter(p=>!p.thought && typeof p.text==='string').map(p=>p.text).join('').trim();
+        if (!jsonStr) throw new Error('Gemini no devolvió datos legibles. Reintenta el escaneo.');
 
         const parsed = JSON.parse(jsonStr);
 
@@ -5101,7 +5109,7 @@ Antes de devolver el JSON, verifica visualmente cada apellido contra las vistas 
 
  
 
-            if (finalExtracted) {
+            if (finalExtracted || finalFicha?.peopleRecords?.some(p=>p.nombre)) {
 
                 extractedText.value = finalExtracted;
 
