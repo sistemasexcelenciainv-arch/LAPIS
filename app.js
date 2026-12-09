@@ -4386,7 +4386,7 @@ Usa cadenas vacías cuando un dato no aparezca. Usa estado "Parcialmente legible
         if (!response.ok) throw new Error(payload.error || `Cloudflare AI respondió HTTP ${response.status}`);
 
         const raw = String(payload.text || '').trim();
-        const match = raw.match(/\\{[\\s\\S]*\\}/);
+        const match = raw.match(/\{[\s\S]*\}/);
         if (!match) throw new Error('Cloudflare no devolvió una ficha estructurada. Reintenta con una foto más nítida.');
 
         let parsed;
