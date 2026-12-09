@@ -1274,7 +1274,6 @@ const fieldIdentificadorComplementario =
         }
 
         localStorage.setItem(API_KEY_STORAGE, val);
-        setEngine('gemini');
 
         refreshApiKeyButtonUI();
 
@@ -2043,7 +2042,7 @@ const fieldIdentificadorComplementario =
 
                         const previous = item.ficha || {};
                         item.ficha = {...result.ficha, extractedText:result.text, codigoOriginal:result.ficha.codigoOriginal === '#FILA/0 #P0 G0' ? (previous.codigoOriginal || result.ficha.codigoOriginal) : result.ficha.codigoOriginal, serialManual:previous.serialManual || result.ficha.serialManual};
-                        if (activeEngine === 'gemini') focusedOcrCache.set(item,{text:result.text,ficha:JSON.parse(JSON.stringify(result.ficha))});
+                        if (activeEngine === 'gemini' || activeEngine === 'paddleocr') focusedOcrCache.set(item,{text:result.text,ficha:JSON.parse(JSON.stringify(result.ficha))});
 
                     } catch (itemErr) {
 
@@ -2368,7 +2367,7 @@ const fieldIdentificadorComplementario =
 
             tesseract: 'OCR clásico local listo.',
 
-            paddleocr: 'OCR V6 · OCR español para cursiva listo. La lectura se procesa en este navegador.'
+            paddleocr: 'OCR LOCAL V7 · PaddleOCR listo. La lectura se procesa en este navegador.'
 
         };
 
@@ -2424,7 +2423,7 @@ const fieldIdentificadorComplementario =
 
     // Si ya hay una clave Gemini configurada, usar reconocimiento multimodal
     // como motor predeterminado; conservar PaddleOCR como alternativa local.
-    setEngine(getGeminiApiKey() ? 'gemini' : 'paddleocr');
+    setEngine('paddleocr');
 
     extractedText.addEventListener('input', updateWordCount);
 
@@ -4784,6 +4783,8 @@ Si es una placa exclusivamente de protocolo, devuelve siempre personas con nombr
                         lang: modelLanguage,
 
                         ocrVersion: 'PP-OCRv6',
+                        textDetectionBatchSize: 2,
+                        textRecognitionBatchSize: 4,
 
                         ortOptions: {
 
@@ -4821,6 +4822,71 @@ Si es una placa exclusivamente de protocolo, devuelve siempre personas con nombr
 
  
 
+    // Spatial interpretation independent of Gemini. All coordinates refer to one photo.
+    function analyzePaddleBoxes(items) {
+        const boxes = items.map(item=>{
+            const p=Array.isArray(item.poly)?item.poly:[];
+            const xs=p.map(q=>Number(Array.isArray(q)?q[0]:q.x));
+            const ys=p.map(q=>Number(Array.isArray(q)?q[1]:q.y));
+            const text=String(item.text||'').trim();
+            if(!text || !xs.length || !xs.every(Number.isFinite)||!ys.every(Number.isFinite)) return null;
+            const l=Math.min(...xs),r=Math.max(...xs),t=Math.min(...ys),b=Math.max(...ys);
+            return {text,l,r,t,b,x:(l+r)/2,y:(t+b)/2,h:Math.max(1,b-t),w:Math.max(1,r-l),score:Number(item.score??item.confidence??NaN)};
+        }).filter(Boolean).sort((a,b)=>a.t-b.t||a.l-b.l);
+        const raw=items.map(x=>String(x.text||'').trim()).filter(Boolean).join('\n');
+        const norm=x=>x.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+        const header=boxes.filter(b=>/\bprotocolo\b/.test(norm(b.text)));
+        const noise=/\b(cementerio|parque|serafin|bogota|ciudad bolivar|noticia|criminal|protocolo|necropsia|fecha|masculino|femenino|hombre|mujer|recuerdo|memoria|descansa|paz|amor|siempre|familia|qepd|enero|febrero|marzo|abril|mayo|may|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\b/;
+        const nn=boxes.filter(b=>/^n\s*[.·]?\s*n\s*[.·]?(?:\s+(?:masculino|femenino))?$/i.test(b.text));
+        const nameBoxes=boxes.filter(b=>!nn.includes(b)&&!noise.test(norm(b.text))&&/^[\p{L}][\p{L}\s.'’\-]+$/u.test(b.text)&&b.text.replace(/\W/g,'').length>=3);
+        const groups=[];
+        for(const b of nameBoxes){
+            const g=groups[groups.length-1],p=g?.[g.length-1];
+            if(p && b.t>=p.t && b.t-p.b<=Math.max(p.h,b.h)*1.6 && Math.abs(b.x-p.x)<=Math.max(p.w,b.w)*0.45)g.push(b);
+            else groups.push([b]);
+        }
+        const names=groups.map(g=>({name:g.map(b=>b.text).join(' ').replace(/\s+/g,' ').trim(),size:Math.max(...g.map(b=>b.h)),low:g.some(b=>Number.isFinite(b.score)&&b.score<0.8)})).filter(g=>g.name.split(/\s+/).length>=2);
+        const persons=[];
+        let review=false;
+        const protocols=[];
+        for(const h of header){
+            const inline=h.text.match(/protocolo(?:\s+(?:de\s+)?necropsia)?\s*[:#-]?\s*(\d+(?:[-/]\d+)?)$/i);
+            if(inline){protocols.push(inline[1]);continue;}
+            const candidates=boxes.filter(b=>/^\d{3,}(?:[-/]\d+)?$/.test(b.text)&&b.t>=h.b-h.h*.15&&Math.abs(b.x-h.x)<=Math.max(h.w*.55,b.w*.45)&&b.t-h.b<=h.h*9)
+                .sort((a,b)=>(a.t-h.b+Math.abs(a.x-h.x)*2)-(b.t-h.b+Math.abs(b.x-h.x)*2));
+            if(candidates.length){
+                const a=candidates[0],b=candidates[1];
+                if(b && Math.abs((b.t-h.b+Math.abs(b.x-h.x)*2)-(a.t-h.b+Math.abs(a.x-h.x)*2))<h.h*.6){review=true;continue;}
+                protocols.push(a.text);
+                if(Number.isFinite(a.score)&&a.score<.8)review=true;
+            }else review=true;
+        }
+        const unique=[...new Set(protocols)];
+        // A forensic table without a name is classified N.N.; never use arbitrary plate numbers.
+        const forensic=/noticia\s*criminal/i.test(raw.replace(/\n/g,' '))||(/noticia/i.test(raw)&&/criminal/i.test(raw));
+        const selectedNames=names.filter(n=>n.size>=Math.max(...names.map(v=>v.size),1)*.65);
+        for(const n of selectedNames){persons.push({nombre:n.name,es_nn:false,identificador_complementario:null,nacimiento:'',fallecimiento:'',edad:'',dedicatoria:''}); if(n.low)review=true;}
+        if(nn.length || (header.length && forensic && !persons.length)){
+            const count=Math.max(1,nn.length);
+            for(let i=0;i<count;i++)persons.push({nombre:'N.N.',es_nn:true,identificador_complementario:count===1&&unique.length===1?unique[0]:null,nacimiento:'',fallecimiento:'',edad:'',dedicatoria:''});
+            if(header.length && (unique.length!==1||count!==1))review=true;
+        }
+        if(!persons.length && !header.length){
+            const fallback=readExplicitNN(raw);
+            for(const p of fallback)persons.push({nombre:'N.N.',es_nn:true,identificador_complementario:p.identificadorComplementario||null,nacimiento:'',fallecimiento:'',edad:'',dedicatoria:''});
+            if(fallback.length)review=true;
+        }
+        const ficha=createEmptyFichaState();
+        const code=extractWatermarkCode(raw);if(code)ficha.codigoOriginal=code;
+        if(!persons.length && !header.length && isFreeVaultMarker(raw))return {text:raw,ficha:buildFichaFromLocalText(raw)};
+        if(persons.length)ficha.peopleRecords=persons;
+        ficha.estado=review||!persons.length||selectedNames.length>1?'Pendiente de revisión':'Legible';
+        ficha.isCompleted=ficha.estado==='Legible';
+        ficha.extractedText=raw;
+        ficha.inscripcionCompleta=persons.map(p=>p.nombre+(p.identificador_complementario?' - Protocolo: '+p.identificador_complementario:'')).join('\n');
+        if(unique.length===1 && persons.length && !persons.some(p=>p.es_nn))ficha.inscripcionCompleta+='\nProtocolo: '+unique[0];
+        return {text:raw,ficha};
+    }
     async function recognizeWithPaddleOcr(imageDataUrl, langCode = 'spa', updateProgress = false) {
 
         if (updateProgress) statusText.lastChild.textContent = ' Cargando OCR local para cursiva...';
@@ -4843,29 +4909,13 @@ Si es una placa exclusivamente de protocolo, devuelve siempre personas con nombr
 
         if (updateProgress) statusText.lastChild.textContent = ' Leyendo las líneas visibles de la imagen...';
 
+        const started = performance.now();
         const [result] = await ocr.predict(image);
+        console.info('[LAPIS][PaddleOCR] inferencia ms:',Math.round(performance.now()-started));
 
         const items = Array.isArray(result?.items) ? result.items : [];
 
-        const lines = items
-
-            .map(item => {
-                const points = Array.isArray(item?.poly) ? item.poly : [];
-                const ys = points.map(point => Array.isArray(point) ? Number(point[1]) : Number(point?.y)).filter(Number.isFinite);
-                const xs = points.map(point => Array.isArray(point) ? Number(point[0]) : Number(point?.x)).filter(Number.isFinite);
-                return {
-                    text: String(item?.text || '').trim(),
-                    top: ys.length ? Math.min(...ys) : Number.POSITIVE_INFINITY,
-                    left: xs.length ? Math.min(...xs) : Number.POSITIVE_INFINITY
-                };
-            })
-            .filter(item => item.text)
-            // Orden de lectura: arriba-abajo y, a igual altura, izquierda-derecha.
-            .sort((a, b) => (a.top - b.top) || (a.left - b.left));
-
- 
-
-        return lines.map(item => item.text).join('\n').trim();
+        return analyzePaddleBoxes(items);
 
     }
 
@@ -4905,15 +4955,13 @@ Si es una placa exclusivamente de protocolo, devuelve siempre personas con nombr
 
                 rotation: item.rotation ?? 0,
 
-                maxDimension: 1800,
+                maxDimension: 2200,
 
                 applyAdaptivePreprocess: false
 
             });
 
-            const text = await recognizeWithPaddleOcr(handwritingImage.dataUrl, selectedLang);
-
-            return { text, ficha: buildFichaFromLocalText(text) };
+            return await recognizeWithPaddleOcr(handwritingImage.dataUrl, selectedLang);
 
         } else {
 
@@ -5067,7 +5115,7 @@ Si es una placa exclusivamente de protocolo, devuelve siempre personas con nombr
 
                     rotation: imgRotation,
 
-                    maxDimension: 1800,
+                    maxDimension: 2200,
 
                     applyAdaptivePreprocess: false
 
@@ -5077,9 +5125,11 @@ Si es una placa exclusivamente de protocolo, devuelve siempre personas con nombr
 
                 progressPercent.textContent = '40%';
 
-                finalExtracted = await recognizeWithPaddleOcr(handwritingImage.dataUrl, selectedLang, true);
-
-                finalFicha = buildFichaFromLocalText(finalExtracted);
+                const localResult = await recognizeWithPaddleOcr(handwritingImage.dataUrl, selectedLang, true);
+                finalExtracted = localResult.text;
+                finalFicha = localResult.ficha;
+                const localItem = lapidasBatch[activeLapidaIndex];
+                if(localItem) focusedOcrCache.set(localItem,{text:finalExtracted,ficha:JSON.parse(JSON.stringify(finalFicha))});
 
                 progressBar.style.width = '100%';
 
