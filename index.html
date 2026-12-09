@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Lectura de Imagen — Escáner OCR Inteligente</title>
+    <title>LAPIS — Sistema de Gestión</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%234f46e5'%3E%3Crect width='24' height='24' rx='6'/%3E%3Ccircle cx='12' cy='12' r='4' fill='white'/%3E%3C/svg%3E">
     
     <!-- Tailwind CSS para utilidades visuales -->
@@ -26,18 +26,18 @@
                     },
                     colors: {
                         brand: {
-                            50: '#eef2ff',
-                            100: '#e0e7ff',
-                            200: '#c7d2fe',
-                            400: '#818cf8',
-                            500: '#6366f1',
-                            600: '#4f46e5',
-                            700: '#4338ca',
+                            50: '#edf5f8',
+                            100: '#d9eaf1',
+                            200: '#b8d5e1',
+                            400: '#78b6d0',
+                            500: '#4d9fc9',
+                            600: '#327fa8',
+                            700: '#286785',
                         }
                     },
                     boxShadow: {
-                        'soft': '0 10px 40px -10px rgba(15, 23, 42, 0.08)',
-                        'glow': '0 0 25px rgba(79, 70, 229, 0.35)',
+                        'soft': '0 10px 40px -10px rgba(20, 34, 45, 0.09)',
+                        'glow': '0 0 25px rgba(77, 159, 201, 0.25)',
                     }
                 }
             }
@@ -45,7 +45,7 @@
     </script>
 
     <!-- Hoja de estilos externa (CSS) -->
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles.css?v=2">
 </head>
 <body class="bg-studio text-slate-800 font-sans min-h-screen flex flex-col antialiased selection:bg-brand-100 selection:text-brand-700">
 
@@ -716,18 +716,18 @@
     
     
    <!-- Autenticación LAPIS -->
-<script src="auth-ui.js?v=3"></script>
+<script src="auth-ui.js?v=4"></script>
 
 <!-- Panel principal LAPIS -->
-<script src="dashboard.js?v=3"></script>
+<script src="dashboard.js?v=4"></script>
 
 <!-- Consulta de bóvedas -->
-<script src="vaults-ui.js?v=2"></script>
+<script src="vaults-ui.js?v=3"></script>
 
 <!-- Estudios e informes -->
-<script src="reports.js?v=1"></script>
+<script src="reports.js?v=2"></script>
     
 <!-- Escáner OCR existente -->
-<script src="app.js"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
