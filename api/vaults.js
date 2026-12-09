@@ -14,6 +14,39 @@ function cookies(req) {
     );
 }
 
+// Supabase/PostgREST puede limitar cada respuesta. Leer por páginas evita
+// que inventarios grandes queden truncados silenciosamente en la interfaz.
+async function fetchAllPages(buildQuery, pageSize = 1000) {
+    const rows = [];
+
+    for (let from = 0; ; from += pageSize) {
+        const { data, error } = await buildQuery()
+            .range(from, from + pageSize - 1);
+
+        if (error) throw error;
+
+        const page = data || [];
+        rows.push(...page);
+
+        if (page.length < pageSize) break;
+    }
+
+    return rows;
+}
+
+// Divide los IDs para evitar consultas .in(...) excesivamente grandes.
+async function fetchByVaultIds(buildQuery, ids, chunkSize = 400) {
+    const rows = [];
+
+    for (let i = 0; i < ids.length; i += chunkSize) {
+        const chunk = ids.slice(i, i + chunkSize);
+        const chunkRows = await fetchAllPages(() => buildQuery(chunk));
+        rows.push(...chunkRows);
+    }
+
+    return rows;
+}
+
 module.exports = async function handler(req, res) {
     res.setHeader("Cache-Control", "no-store, max-age=0");
     res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -57,12 +90,12 @@ module.exports = async function handler(req, res) {
             });
         }
 
-        const [cemResult, vaultResult] = await Promise.all([
+        const [cemResult, vaults] = await Promise.all([
             db.from("cementerios")
                 .select("id, nombre, estado")
                 .order("nombre"),
 
-            db.from("sepulturas")
+            fetchAllPages(() => db.from("sepulturas")
                 .select(`
                     id,
                     serial,
@@ -81,66 +114,69 @@ module.exports = async function handler(req, res) {
                 .order("galeria")
                 .order("fila")
                 .order("codigo_inventario")
-                .limit(2000)
+                .order("id"))
         ]);
 
         if (cemResult.error) throw cemResult.error;
-        if (vaultResult.error) throw vaultResult.error;
 
-        const vaults = vaultResult.data || [];
         const ids = vaults.map(v => v.id);
 
         let people = [];
         let photos = [];
 
         if (ids.length) {
-            const [peopleResult, photosResult] = await Promise.all([
-                db.from("fallecidos")
-    .select(`
-        id,
-        sepultura_id,
-        nombre_completo,
-        es_nn,
-        identificador_complementario,
-        fecha_nacimiento,
-        fecha_fallecimiento,
-        edad_inscrita,
-        dedicatoria
-    `)
-    .in("sepultura_id", ids)
-    .order("nombre_completo"),
+            const [peopleRows, photoRows] = await Promise.all([
+                fetchByVaultIds(
+                    chunk => db.from("fallecidos")
+                        .select(`
+                            id,
+                            sepultura_id,
+                            nombre_completo,
+                            es_nn,
+                            identificador_complementario,
+                            fecha_nacimiento,
+                            fecha_fallecimiento,
+                            edad_inscrita,
+                            dedicatoria
+                        `)
+                        .in("sepultura_id", chunk)
+                        .order("nombre_completo")
+                        .order("id"),
+                    ids
+                ),
 
-                db.from("sepultura_fotos")
-                    .select(`
-                        id,
-                        sepultura_id,
-                        tipo_fotografia,
-                        nombre_original,
-                        tipo_archivo,
-                        tamano_bytes,
-                        creado_en
-                    `)
-                    .in("sepultura_id", ids)
+                fetchByVaultIds(
+                    chunk => db.from("sepultura_fotos")
+                        .select(`
+                            id,
+                            sepultura_id,
+                            tipo_fotografia,
+                            nombre_original,
+                            tipo_archivo,
+                            tamano_bytes,
+                            creado_en
+                        `)
+                        .in("sepultura_id", chunk)
+                        .order("id"),
+                    ids
+                )
             ]);
 
-            if (peopleResult.error) throw peopleResult.error;
-            if (photosResult.error) throw photosResult.error;
-
-            people = peopleResult.data || [];
-            photos = photosResult.data || [];
+            people = peopleRows;
+            photos = photoRows;
         }
 
         return res.status(200).json({
-    authenticated: true,
-    funcionario: {
-        username: funcionario.username,
-        rol: funcionario.rol
-    },
-    cementerios: cemResult.data || [],
-    sepulturas: vaults,
-    fallecidos: people,
-    fotografias: photos
-});
+            authenticated: true,
+            funcionario: {
+                username: funcionario.username,
+                rol: funcionario.rol
+            },
+            cementerios: cemResult.data || [],
+            sepulturas: vaults,
+            fallecidos: people,
+            fotografias: photos
+        });
 
     } catch (error) {
         console.error("[LAPIS VAULTS]", {
