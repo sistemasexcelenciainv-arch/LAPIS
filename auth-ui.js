@@ -140,24 +140,18 @@
             box-shadow: 0 8px 20px rgba(52, 102, 128, .22);
         }
 
-        .lapis-submit:disabled {
-            cursor: wait;
-            opacity: .65;
-        }
         .lapis-spinner {
-            display:inline-block;
-            width:15px;
-            height:15px;
+            display:inline-block;width:15px;height:15px;
             border:2px solid rgba(255,255,255,.35);
-            border-top-color:#fff;
-            border-radius:50%;
-            vertical-align:-3px;
-            margin-right:9px;
+            border-top-color:#fff;border-radius:50%;
+            vertical-align:-3px;margin-right:9px;
             animation:lapisSpin .75s linear infinite;
         }
         @keyframes lapisSpin { to { transform:rotate(360deg); } }
-        @media(prefers-reduced-motion:reduce) {
-            .lapis-spinner { animation-duration:2s; }
+        @media(prefers-reduced-motion:reduce) { .lapis-spinner { animation-duration:2s; } }
+        .lapis-submit:disabled {
+            cursor: wait;
+            opacity: .65;
         }
 
         .lapis-error {
