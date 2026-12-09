@@ -212,10 +212,12 @@ module.exports = async function handler(req, res) {
                 });
                 return res.status(200).json({model,personas,estado:"Pendiente de revisión",codigoOriginal:""});
             }catch(e){
-                const kind=String(e?.name||"Error").replace(/[^a-zA-Z0-9]/g,"");
+                const kind=String(e?.name||"Error").replace(/[^a-zA-Z0-9]/g,"").slice(0,40);
                 const code=String(e?.cause?.code||"").replace(/[^a-zA-Z0-9_]/g,"").slice(0,50);
-                console.warn("[LAPIS OCR] request failed",kind,code);
-                return res.status(502).json({error:kind==="TimeoutError"||kind==="AbortError"?"Workers AI: tiempo de espera excedido.":"Workers AI: fallo de transporte ("+kind+(code?": "+code:"")+")."});
+                const causeKind=String(e?.cause?.name||"").replace(/[^a-zA-Z0-9]/g,"").slice(0,40);
+                const safeDetail=String(e?.cause?.message||e?.message||"").replace(/https?:\/\/[^\s]+/g,"[URL]").replace(/[\r\n\t]/g," ").slice(0,180);
+                console.warn("[LAPIS OCR] request failed",JSON.stringify({kind,code,causeKind,detail:safeDetail}));
+                return res.status(502).json({error:kind==="TimeoutError"||kind==="AbortError"?"Workers AI: tiempo de espera excedido.":"Workers AI: fallo de transporte ("+kind+(code?": "+code:"")+(causeKind?"; "+causeKind:"")+(safeDetail?"; "+safeDetail:"")+")."});
             }
         }
 
