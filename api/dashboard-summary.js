@@ -1,5 +1,6 @@
 
 const { getSupabaseAdmin } = require("./_lib/supabase-admin");
+const reportsHandler = require("./_lib/reports-handler");
 
 // ============================================
 // LAPIS - RESUMEN DEL PANEL PRINCIPAL
@@ -76,6 +77,13 @@ module.exports = async function handler(req, res) {
         "Content-Type",
         "application/json; charset=utf-8"
     );
+
+    // El mismo endpoint atiende el informe bajo el modo reports,
+    // evitando consumir una función serverless adicional en Vercel Hobby.
+    const requestUrl = new URL(req.url || "/", "http://localhost");
+    if (req.method === "GET" && requestUrl.searchParams.get("mode") === "reports") {
+        return reportsHandler(req, res);
+    }
 
     if (req.method !== "GET") {
         res.setHeader("Allow", "GET");
