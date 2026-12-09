@@ -1097,6 +1097,7 @@ const fieldIdentificadorComplementario =
 
     let isPaused = false;
 
+    const btnEngineVL = document.getElementById('btnEngineVL');
     let activeEngine = 'paddleocr';
 
     // Zoom del visualizador modal; no altera los píxeles usados por OCR ni los datos originales.
@@ -2042,13 +2043,13 @@ const fieldIdentificadorComplementario =
 
                         const previous = item.ficha || {};
                         item.ficha = {...result.ficha, extractedText:result.text, codigoOriginal:result.ficha.codigoOriginal === '#FILA/0 #P0 G0' ? (previous.codigoOriginal || result.ficha.codigoOriginal) : result.ficha.codigoOriginal, serialManual:previous.serialManual || result.ficha.serialManual};
-                        if (activeEngine === 'gemini' || activeEngine === 'paddleocr') focusedOcrCache.set(item,{text:result.text,ficha:JSON.parse(JSON.stringify(result.ficha))});
+                        if (activeEngine === 'gemini' || activeEngine === 'paddleocr' || activeEngine === 'paddlevl') focusedOcrCache.set(item,{text:result.text,ficha:JSON.parse(JSON.stringify(result.ficha))});
 
                     } catch (itemErr) {
 
                         console.warn(`No se pudo completar el OCR de la lápida #${idx + 1}:`, itemErr);
 
-                        if (activeEngine === 'gemini' || activeEngine === 'paddleocr') {
+                        if (activeEngine === 'gemini' || activeEngine === 'paddleocr' || activeEngine === 'paddlevl') {
 
                             failedHandwritingCount++;
                             ocrErrors.push({idx:idx+1,message:describeOcrFailure(itemErr)});
@@ -2351,17 +2352,20 @@ const fieldIdentificadorComplementario =
 
             [btnEngineClassic, 'tesseract'],
 
-            [btnEngineHandwriting, 'paddleocr']
+            [btnEngineHandwriting, 'paddleocr'], [btnEngineVL, 'paddlevl']
 
         ].forEach(([button, engineName]) => {
 
+            if (!button) return;
             button.className = engine === engineName ? selectedClass : idleClass;
+            button.setAttribute('aria-pressed', String(engine === engineName));
 
         });
 
  
 
         const readyMessages = {
+            paddlevl: 'OCR V8 · PaddleOCR-VL local experimental (WebGPU)',
 
             gemini: 'OCR V6 · Gemini multimodal listo. La imagen se envía a Gemini para su lectura.',
 
@@ -2372,6 +2376,7 @@ const fieldIdentificadorComplementario =
         };
 
         const helpMessages = {
+            paddlevl: 'Sin API. Primera descarga de aproximadamente 2 GB; requiere WebGPU y shader-f16. Las fotos se procesan localmente.',
 
             gemini: 'Gemini necesita una clave API y recibe la imagen para analizarla.',
 
@@ -2420,6 +2425,7 @@ const fieldIdentificadorComplementario =
     btnEngineClassic.addEventListener('click', () => setEngine('tesseract'));
 
     btnEngineHandwriting.addEventListener('click', () => setEngine('paddleocr'));
+    btnEngineVL?.addEventListener('click', () => setEngine('paddlevl'));
 
     // Si ya hay una clave Gemini configurada, usar reconocimiento multimodal
     // como motor predeterminado; conservar PaddleOCR como alternativa local.
@@ -3337,6 +3343,8 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
         let ficha;
         if (cached && cached.text === txt) {
             ficha = JSON.parse(JSON.stringify(cached.ficha));
+        } else if (activeEngine === 'paddlevl') {
+            ficha=buildVlFicha(txt);
         } else if (cached || activeEngine === 'gemini') {
             const persons = parseFocusedOcrText(txt);
             if (!persons.length) { showToast('No se identificaron nombres o protocolos claros. Revisa el texto.', 'error'); return; }
@@ -4923,7 +4931,68 @@ Si es una placa exclusivamente de protocolo, devuelve siempre personas con nombr
 
     // Procesa un elemento individual del lote (usado tanto por individual como por lote paralelo)
 
+    let vlEnginePromise = null;
+    async function getVlEngine() {
+        if (!navigator.gpu) throw new Error('WebGPU no disponible. Usa Chrome o Edge actualizado con aceleración gráfica.');
+        if (!vlEnginePromise) vlEnginePromise = (async()=>{
+            const adapter=await navigator.gpu.requestAdapter();
+            if(!adapter || !adapter.features.has('shader-f16')) throw new Error('La GPU no admite shader-f16 requerido por PaddleOCR-VL.');
+            const mod=await import('https://cdn.jsdelivr.net/gh/glebkudr/paddleocr-vl-webgpu@f7d2f8aa40639497e1dbd95f2f8793e664b90758/web/engine/browser_ocr_runtime.mjs');
+            return await mod.createPaddleOcrVlEngine();
+        })().catch(err=>{vlEnginePromise=null;throw err;});
+        return vlEnginePromise;
+    }
+    function buildVlFicha(raw) {
+        const text=String(raw||'').trim();
+        const ficha=createEmptyFichaState();
+        ficha.extractedText=text;
+        ficha.estado='Pendiente de revisión';
+        ficha.isCompleted=false;
+        const code=extractWatermarkCode(text);if(code)ficha.codigoOriginal=code;
+        // Normalize Markdown tables without inferring unlabeled protocol numbers.
+        const rows=text.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+        const clean=rows.map(l=>l.replace(/^\s*\|\s*|\s*\|\s*$/g,'').replace(/\*\*/g,'')).join('\n');
+        let persons=readExplicitNN(clean);
+        for(let i=0;i<rows.length;i++){
+            const cells=rows[i].split('|').map(x=>x.trim()).filter(Boolean);
+            const col=cells.findIndex(x=>/protocolo/i.test(x));
+            if(col<0 || !cells.some(x=>/noticia/i.test(x)))continue;
+            for(let j=i+1;j<Math.min(i+4,rows.length);j++){
+                const values=rows[j].split('|').map(x=>x.trim()).filter(Boolean);
+                if(values.length!==cells.length)continue;
+                const id=normalizeProtocol(values[col]);
+                if(id){persons=[{nombre:'N.N.',esNN:true,identificadorComplementario:id}];break;}
+            }
+        }
+        const noise=/\b(cementerio|parque|serafin|serafín|bogotá|bogota|ciudad|noticia|criminal|protocolo|necropsia|fecha|masculino|femenino|hombre|mujer|memoria|descansa|paz|amor|siempre|familia|enero|febrero|marzo|abril|mayo|may|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\b/i;
+        if(!persons.length && !/protocolo|necropsia/i.test(text)){
+            const names=rows.map(l=>l.replace(/^[#*\s]+|[*\s]+$/g,'').trim()).filter(l=>/^[\p{L}][\p{L}\s.'’\-]+$/u.test(l)&&!noise.test(l)&&l.split(/\s+/).length>=2);
+            if(names.length===1 || (names.length===2 && names.every(n=>n.split(/\s+/).length<=3)))persons=[{nombre:names.join(' '),esNN:false}];
+        }
+        if(persons.length){
+            ficha.peopleRecords=persons.map(p=>({nombre:p.esNN?'N.N.':p.nombre,es_nn:!!p.esNN,identificador_complementario:p.esNN?(normalizeProtocol(p.identificadorComplementario)||null):null,nacimiento:'',fallecimiento:'',edad:'',dedicatoria:''}));
+            ficha.inscripcionCompleta=ficha.peopleRecords.map(p=>p.nombre+(p.identificador_complementario?' - Protocolo: '+p.identificador_complementario:'')).join('\n');
+        }
+        return ficha;
+    }
+    async function recognizeWithPaddleVL(item) {
+        liveBadge.textContent='PaddleOCR-VL · inicializando GPU y modelo local';
+        const engine=await getVlEngine();
+        const prepared=await prepareFastImageDataUrl(item.dataUrl,{brightness:item.brightness??100,contrast:item.contrast??100,rotation:item.rotation??0,maxDimension:1800,applyAdaptivePreprocess:false});
+        const blob=await (await fetch(prepared.dataUrl)).blob();
+        const result=await engine.recognizeImage(blob,{task:'ocr',maxGeneratedTokens:512,onProgress(update){
+            if(update.kind==='download'){
+                const pct=Math.round(100*(update.modelLoadedBytes||0)/(update.modelTotalBytes||2038286862));
+                liveBadge.textContent='Descarga local del modelo: '+pct+'%';
+                statusText.lastChild.textContent=' Descargando modelo '+pct+'%';
+            }else if(update.kind==='inference'){liveBadge.textContent='PaddleOCR-VL · analizando fotografía localmente';}
+        }});
+        const text=String(result?.text||'').trim().replace(/^OCR:\s*/i,'');
+        if(!text)throw new Error('PaddleOCR-VL no detectó texto.');
+        return {text,ficha:buildVlFicha(text)};
+    }
     async function processSingleLapidaItem(item, selectedLang) {
+        if(activeEngine==='paddlevl')return await recognizeWithPaddleVL(item);
 
         const apiKey = activeEngine === 'gemini' ? getGeminiApiKey() : '';
 
@@ -5055,7 +5124,11 @@ Si es una placa exclusivamente de protocolo, devuelve siempre personas con nombr
 
  
 
-            if (activeEngine === 'gemini') {
+            if (activeEngine === 'paddlevl') {
+                const result=await recognizeWithPaddleVL({dataUrl:currentImageSource,brightness:imgBrightness,contrast:imgContrast,rotation:imgRotation});
+                finalExtracted=result.text;finalFicha=result.ficha;
+                const item=lapidasBatch[activeLapidaIndex];if(item)focusedOcrCache.set(item,{text:result.text,ficha:JSON.parse(JSON.stringify(result.ficha))});
+            } else if (activeEngine === 'gemini') {
 
                 const fastImgObj = await prepareFastImageDataUrl(currentImageSource, {
 
