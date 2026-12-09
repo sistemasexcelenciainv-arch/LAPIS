@@ -2091,7 +2091,7 @@ const fieldIdentificadorComplementario =
 
             if (failedHandwritingCount > 0) {
 
-                showToast(`${failedHandwritingCount} imagen(es) no se pudieron leer con OCR local. Revisa la conexión e inténtalo de nuevo.`, 'error');
+                showToast(`${failedHandwritingCount} imagen(es) no se pudieron leer con el motor seleccionado. Revisa la conexión e inténtalo de nuevo.`, 'error');
 
                 liveBadge.textContent = `${total - failedHandwritingCount} de ${total} imágenes procesadas por el motor seleccionado`;
 
@@ -2341,6 +2341,8 @@ const fieldIdentificadorComplementario =
 
             [btnEngineAI, 'gemini'],
 
+            [document.getElementById('btnEngineCloudflare'), 'cloudflare'],
+
             [btnEngineClassic, 'tesseract'],
 
             [btnEngineHandwriting, 'paddleocr']
@@ -2355,7 +2357,9 @@ const fieldIdentificadorComplementario =
 
         const readyMessages = {
 
-            gemini: 'Gemini multimodal listo. La imagen se envía a Gemini para su lectura.',\n\n            cloudflare: 'OCR en nube listo. La imagen se analiza en Cloudflare Workers AI.',
+            gemini: 'Gemini multimodal listo. La imagen se envía a Gemini para su lectura.',
+
+            cloudflare: 'OCR en nube listo. La imagen se analiza en Cloudflare Workers AI.',
 
             tesseract: 'OCR clásico local listo.',
 
@@ -2365,7 +2369,9 @@ const fieldIdentificadorComplementario =
 
         const helpMessages = {
 
-            gemini: 'Gemini necesita una clave API y recibe la imagen para analizarla.',\n\n            cloudflare: 'Procesamiento en servidor Cloudflare. No requiere GPU ni clave API en cada computador.',
+            gemini: 'Gemini necesita una clave API y recibe la imagen para analizarla.',
+
+            cloudflare: 'Procesamiento en servidor Cloudflare. No requiere GPU ni clave API en cada computador.',
 
             tesseract: 'Procesamiento local; funciona mejor con texto impreso.',
 
@@ -2407,7 +2413,9 @@ const fieldIdentificadorComplementario =
 
  
 
-    btnEngineAI.addEventListener('click', () => setEngine('gemini'));\n\n    document.getElementById('btnEngineCloudflare')?.addEventListener('click', () => setEngine('cloudflare'));
+    btnEngineAI.addEventListener('click', () => setEngine('gemini'));
+
+    document.getElementById('btnEngineCloudflare')?.addEventListener('click', () => setEngine('cloudflare'));
 
     btnEngineClassic.addEventListener('click', () => setEngine('tesseract'));
 
