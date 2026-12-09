@@ -2043,7 +2043,7 @@ const fieldIdentificadorComplementario =
 
                         console.warn(`No se pudo completar el OCR de la lápida #${idx + 1}:`, itemErr);
 
-                        if (activeEngine === 'paddleocr') {
+                        if (activeEngine === 'paddleocr' || activeEngine === 'cloudflare') {
 
                             failedHandwritingCount++;
 
@@ -4927,14 +4927,12 @@ Devuelve únicamente el objeto JSON solicitado, con la transcripción íntegra y
         statusText.lastChild.textContent = ' Optimizando imagen...';
 
         liveBadge.textContent = activeEngine === 'gemini'
-
             ? 'Gemini multimodal analizando la imagen...'
-
-            : activeEngine === 'paddleocr'
-
-                ? 'OCR español local leyendo la imagen...'
-
-                : 'OCR clásico local procesando la imagen...';
+            : activeEngine === 'cloudflare'
+                ? 'Cloudflare Workers AI analizando la imagen en la nube...'
+                : activeEngine === 'paddleocr'
+                    ? 'OCR español local leyendo la imagen...'
+                    : 'OCR clásico local procesando la imagen...';
 
  
 
