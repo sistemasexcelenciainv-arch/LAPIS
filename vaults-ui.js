@@ -476,6 +476,13 @@ modal.addEventListener("click", async e => {
         return;
     }
 
+    // AGREGAR UN FALLECIDO A UNA BÓVEDA EXISTENTE
+    const addPersonButton = e.target.closest("[data-lv-add-person]");
+    if (addPersonButton) {
+        openNewPersonForm(addPersonButton.dataset.lvAddPerson);
+        return;
+    }
+
     // EDITAR DATOS DE LA BÓVEDA O FALLECIDO
     const editButton = e.target.closest("[data-lv-edit]");
 
@@ -489,11 +496,13 @@ modal.addEventListener("click", async e => {
 
 
         modal.addEventListener("submit", async e => {
-            const form = e.target.closest("#lvEditForm");
-            if (!form) return;
+            const editForm = e.target.closest("#lvEditForm");
+            const newPersonForm = e.target.closest("#lvNewPersonForm");
+            if (!editForm && !newPersonForm) return;
 
             e.preventDefault();
-            await saveEditor(form);
+            if (editForm) await saveEditor(editForm);
+            else await saveNewPerson(newPersonForm);
         });
     }
 
@@ -809,6 +818,15 @@ ${(() => {
                                     `).join("")
                                     : "<p>Sin personas asociadas.</p>"
                                 }
+
+                                ${String(v.estado || "").toLowerCase() !== "libre" ? `
+                                    <div class="lv-actions">
+                                        <button type="button" class="lv-edit-btn"
+                                            data-lv-add-person="${esc(v.id)}">
+                                            + Agregar fallecido
+                                        </button>
+                                    </div>
+                                ` : ""}
 
                                 <p>
                                     <strong>Fotografías registradas:</strong>
@@ -1464,6 +1482,77 @@ async function deleteFallecido(id, button) {
         editor.innerHTML = "";
     }
 
+    function openNewPersonForm(vaultId) {
+        const editor = modal.querySelector("#lvEditor");
+        const vault = (data?.sepulturas || []).find(item =>
+            String(item.id) === String(vaultId)
+        );
+
+        if (!vault) {
+            showMessage("No se encontró la bóveda seleccionada.", "error");
+            return;
+        }
+
+        if (String(vault.estado || "").toLowerCase() === "libre") {
+            showMessage("Esta bóveda está marcada como Libre. Edita primero su estado para agregar un fallecido.", "error");
+            return;
+        }
+
+        editor.innerHTML =
+            '<h3>Agregar fallecido a ' + esc(vault.serial || "la bóveda") + '</h3>' +
+            '<p class="lv-muted">El nuevo registro quedará asociado a esta bóveda. La ubicación física no se modifica.</p>' +
+            '<form id="lvNewPersonForm">' +
+                '<input type="hidden" name="sepultura_id" value="' + esc(vault.id) + '">' +
+                '<div class="lv-form-grid">' +
+                    '<div class="lv-form-field"><label for="lvNewEsNN">Tipo de identificación *</label>' +
+                    '<select id="lvNewEsNN" name="es_nn" required>' +
+                        '<option value="false" selected>Persona identificada</option>' +
+                        '<option value="true">No identificado (N.N.)</option>' +
+                    '</select></div>' +
+                    '<div class="lv-form-field lv-form-wide" id="lvNewNameWrap">' +
+                        '<label for="lvNewNombre">Nombre completo *</label>' +
+                        '<input id="lvNewNombre" name="nombre_completo" maxlength="250" required placeholder="Nombre completo del fallecido">' +
+                    '</div>' +
+                    '<div class="lv-form-field lv-form-wide" id="lvNewIdentifierWrap" style="display:none;">' +
+                        '<label for="lvNewIdentifier">Identificador complementario</label>' +
+                        '<input id="lvNewIdentifier" name="identificador_complementario" maxlength="150" placeholder="Serial, código o referencia">' +
+                    '</div>' +
+                    '<div class="lv-form-field"><label for="lvNewNacimiento">Fecha de nacimiento</label>' +
+                        '<input id="lvNewNacimiento" name="fecha_nacimiento" maxlength="2000" placeholder="Año o fecha"></div>' +
+                    '<div class="lv-form-field"><label for="lvNewFallecimiento">Fecha de fallecimiento</label>' +
+                        '<input id="lvNewFallecimiento" name="fecha_fallecimiento" maxlength="2000" placeholder="Año o fecha"></div>' +
+                    '<div class="lv-form-field"><label for="lvNewEdad">Edad inscrita</label>' +
+                        '<input id="lvNewEdad" name="edad_inscrita" maxlength="2000" placeholder="Ej. 74 años"></div>' +
+                    '<div class="lv-form-field lv-form-wide"><label for="lvNewDedicatoria">Dedicatoria</label>' +
+                        '<textarea id="lvNewDedicatoria" name="dedicatoria" maxlength="2000" placeholder="Epitafio o dedicatoria familiar"></textarea></div>' +
+                '</div>' +
+                '<div class="lv-editor-actions">' +
+                    '<button class="lv-button" id="lvNewPersonSave" type="submit">Guardar fallecido</button>' +
+                    '<button class="lv-button secondary" id="lvNewPersonCancel" type="button">Cancelar</button>' +
+                '</div>' +
+            '</form>';
+
+        editor.style.display = "block";
+
+        const typeSelect = editor.querySelector("#lvNewEsNN");
+        const nameInput = editor.querySelector("#lvNewNombre");
+        const nameWrap = editor.querySelector("#lvNewNameWrap");
+        const identifierWrap = editor.querySelector("#lvNewIdentifierWrap");
+
+        typeSelect.addEventListener("change", () => {
+            const isNN = typeSelect.value === "true";
+            nameWrap.style.display = isNN ? "none" : "";
+            identifierWrap.style.display = isNN ? "" : "none";
+            nameInput.required = !isNN;
+            nameInput.value = isNN ? "N.N." : "";
+            editor.querySelector("#lvNewIdentifier").value = "";
+        });
+
+        editor.querySelector("#lvNewPersonCancel").addEventListener("click", hideEditor);
+        editor.scrollIntoView({ behavior: "smooth", block: "center" });
+        modal.querySelector("#lvMessage").style.display = "none";
+    }
+
     function openEditor(type, id) {
         const editor = modal.querySelector("#lvEditor");
 
@@ -1815,10 +1904,56 @@ if (nnEditSelect) {
         }
     }
 
+    async function saveNewPerson(form) {
+        const saveButton = form.querySelector("#lvNewPersonSave");
+        const payload = Object.fromEntries(new FormData(form).entries());
+        payload.es_nn = payload.es_nn === "true";
+
+        if (payload.es_nn) {
+            payload.nombre_completo = "N.N.";
+        } else {
+            payload.identificador_complementario = "";
+        }
+
+        saveButton.disabled = true;
+        saveButton.textContent = "Guardando...";
+
+        try {
+            const response = await fetch("/api/record-update", {
+                method: "POST",
+                credentials: "same-origin",
+                cache: "no-store",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok || !result.success || !result.registro) {
+                throw new Error(result.error || "No fue posible agregar el fallecido.");
+            }
+
+            data.fallecidos = data.fallecidos || [];
+            data.fallecidos.push(result.registro);
+            hideEditor();
+            render();
+            showMessage(result.message || "Fallecido agregado correctamente.", "success");
+        } catch (error) {
+            showMessage(error.message || "Error agregando el fallecido.", "error");
+            saveButton.disabled = false;
+            saveButton.textContent = "Guardar fallecido";
+        }
+    }
+
     async function open() {
         createModal();
 
+        // El panel principal queda oculto mientras el módulo de bóvedas
+        // está abierto; así solo existe una zona de desplazamiento.
+        const dashboard = document.getElementById("lapisDashboard");
+        if (dashboard) dashboard.style.display = "none";
+
         modal.style.display = "block";
+        document.body.classList.add("overflow-hidden");
         hideEditor();
 
         modal.querySelector("#lvMessage").style.display = "none";
@@ -1874,6 +2009,7 @@ if (nnEditSelect) {
 
         if (dashboard) {
             dashboard.style.display = "block";
+            document.body.classList.add("overflow-hidden");
         }
 
         if (back) {
