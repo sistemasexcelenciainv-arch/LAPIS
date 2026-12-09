@@ -51,6 +51,24 @@
         .lr-movement strong { display:block; color:#34435b; font-size:11px; }
         .lr-movement span { display:block; margin-top:3px; color:#7d899c; font-size:11px; overflow-wrap:anywhere; }
         .lr-movement time { display:block; margin-top:4px; color:#9aa5b5; font-size:10px; }
+
+        .lr-insight-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(260px,.9fr);gap:16px;margin:0 0 16px}
+        .lr-ranking{display:flex;flex-direction:column;gap:12px;margin-top:16px}
+        .lr-rank-row{display:grid;grid-template-columns:minmax(105px,1fr) minmax(100px,2fr) auto;gap:10px;align-items:center}
+        .lr-rank-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#435768;font-size:11px;font-weight:700}
+        .lr-rank-track{height:12px;display:flex;overflow:hidden;border-radius:99px;background:#edf2f5}
+        .lr-rank-identified{height:100%;background:linear-gradient(90deg,#4d9fc9,#78b6d0)}
+        .lr-rank-nn{height:100%;background:#d9a441}
+        .lr-rank-total{min-width:38px;text-align:right;color:#344653;font-size:11px;font-weight:800;font-variant-numeric:tabular-nums}
+        .lr-insight{position:relative;overflow:hidden;background:linear-gradient(145deg,#17232d,#2b4657);border:1px solid #36596c;border-radius:18px;padding:20px;color:#f5fbff}
+        .lr-insight h2{margin:0;color:#c5e9f6;font-size:14px;font-weight:850}
+        .lr-insight p{margin:10px 0 0;color:#d6e5ec;font-size:12px;line-height:1.75}
+        .lr-insight strong{color:#fff}
+        .lr-insight-tag{display:inline-flex;align-items:center;gap:6px;margin-top:14px;padding:6px 9px;border:1px solid rgba(168,228,248,.22);border-radius:99px;color:#bfe7f5;background:rgba(168,228,248,.08);font-size:10px;font-weight:750}
+        .lr-section,.lr-card,.lr-insight{animation:lrFadeUp .45s ease both}
+        @keyframes lrFadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+        @media(prefers-reduced-motion:reduce){#lapisReports *{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+        @media(max-width:760px){.lr-insight-grid{grid-template-columns:1fr}.lr-rank-row{grid-template-columns:minmax(90px,1fr) minmax(70px,1.4fr) auto}}
         .lr-empty,.lr-error { padding:24px 12px; text-align:center; color:#8b96a8; font-size:12px; }
         .lr-error { color:#a12b38; background:#fff1f2; border-radius:12px; }
         .lr-foot { text-align:center; color:#9aa5b5; font-size:10px; margin-top:14px; }
@@ -177,6 +195,54 @@
         }).join("");
     }
 
+
+    function renderCemeteryBars() {
+        const rows = [...(data?.cementerios || [])]
+            .sort((a, b) => (b.total_personas || 0) - (a.total_personas || 0));
+        if (!rows.length) return '<div class="lr-empty">No hay cementerios para comparar.</div>';
+        const max = Math.max(1, ...rows.map(row => Number(row.total_personas) || 0));
+        return '<div class="lr-ranking">' + rows.map(row => {
+            const total = Number(row.total_personas) || 0;
+            const identified = Number(row.personas_identificadas) || 0;
+            const nn = Number(row.personas_nn) || 0;
+            const identifiedWidth = identified / max * 100;
+            const nnWidth = nn / max * 100;
+            return '<div class="lr-rank-row" title="' + esc(row.nombre) + ': ' + number(total) + ' personas">' +
+                '<span class="lr-rank-name">' + esc(row.nombre) + '</span>' +
+                '<span class="lr-rank-track" aria-label="' + esc(row.nombre) + '">' +
+                    '<span class="lr-rank-identified" style="width:' + identifiedWidth + '%"></span>' +
+                    '<span class="lr-rank-nn" style="width:' + nnWidth + '%"></span>' +
+                '</span>' +
+                '<strong class="lr-rank-total">' + number(total) + '</strong>' +
+            '</div>';
+        }).join('') + '</div>';
+    }
+
+    function renderInsight(stats, growth) {
+        const total = Number(stats.total_personas) || 0;
+        const identified = Number(stats.personas_identificadas) || 0;
+        const nn = Number(stats.personas_nn) || 0;
+        const vaults = Number(stats.total_bovedas) || 0;
+        const freeVaults = Number(stats.bovedas_libres) || 0;
+        const nnShare = total ? Math.round(nn / total * 100) : 0;
+        const recent = (growth || []).slice(-3);
+        const recentPeople = recent.reduce((sum, row) => sum + (Number(row.nn) || 0) + (Number(row.identificadas) || 0), 0);
+        const scope = selectedCemetery === "todos" ? "consolidado general" : "cementerio seleccionado";
+        let trendText = recent.length
+            ? 'En los últimos tres meses del rango mostrado se registraron <strong>' + number(recentPeople) + '</strong> personas nuevas.'
+            : 'No hay datos mensuales suficientes para describir la evolución reciente.';
+        let occupancyText = vaults
+            ? 'Hay <strong>' + number(freeVaults) + '</strong> bóvedas libres de <strong>' + number(vaults) + '</strong> registradas.'
+            : 'Aún no hay bóvedas registradas en este ámbito.';
+        let identityText = total
+            ? '<strong>' + nnShare + '%</strong> de las personas registradas están marcadas como N.N.; <strong>' + number(identified) + '</strong> están identificadas.'
+            : 'Todavía no hay personas registradas para generar indicadores de identificación.';
+        return '<div class="lr-insight"><h2>Lectura automática del informe</h2>' +
+            '<p>Este resumen corresponde al <strong>' + scope + '</strong>. ' + trendText + '</p>' +
+            '<p>' + identityText + '</p><p>' + occupancyText + '</p>' +
+            '<span class="lr-insight-tag">✦ Indicadores calculados con datos de Supabase</span></div>';
+    }
+
     function render() {
         if (!data) return;
         const stats = currentStats() || {
@@ -196,6 +262,18 @@
                 <article class="lr-card"><div class="lr-label">Personas identificadas</div><strong>${number(stats.personas_identificadas)}</strong><small>Registros que no están marcados como N.N.</small></article>
                 <article class="lr-card"><div class="lr-label">Personas N.N.</div><strong>${number(stats.personas_nn)}</strong><small>Registros marcados como no identificados</small></article>
             </section>
+            <div class="lr-insight-grid">
+                <section class="lr-section">
+                    <h2>Comparativo de personas por cementerio</h2>
+                    <p>Comparación general de personas identificadas y N.N. en cada cementerio, independiente del filtro individual.</p>
+                    <div class="lr-legend">
+                        <span><i class="lr-dot" style="background:#4d9fc9"></i>Identificadas</span>
+                        <span><i class="lr-dot" style="background:#d9a441"></i>N.N.</span>
+                    </div>
+                    ${renderCemeteryBars()}
+                </section>
+                ${renderInsight(stats, growth)}
+            </div>
             <div class="lr-layout">
                 <section class="lr-section">
                     <h2>Crecimiento de registros</h2>
