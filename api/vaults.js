@@ -90,6 +90,59 @@ module.exports = async function handler(req, res) {
             });
         }
 
+        // Modo especializado para descarga masiva. Reutiliza esta función
+        // para respetar el límite de funciones Serverless del plan Hobby.
+        if (String(req.query.mode || "") === "bulk-pdf-data") {
+            const positiveInt = value => {
+                if (value === undefined || value === null || value === "") return null;
+                const n = Number(value);
+                return Number.isSafeInteger(n) && n > 0 ? n : null;
+            };
+            const cemeteryId = positiveInt(req.query.cementerio_id);
+            const pavilion = positiveInt(req.query.pabellon);
+            const gallery = positiveInt(req.query.galeria);
+            const row = positiveInt(req.query.fila);
+            const scope = String(req.query.scope || "locations");
+            if (!cemeteryId) return res.status(400).json({ error: "Selecciona un cementerio válido." });
+            if (!["locations", "records"].includes(scope)) return res.status(400).json({ error: "Modo de consulta no válido." });
+            if (scope === "records" && !pavilion) return res.status(400).json({ error: "Debes seleccionar un pabellón." });
+            if (scope === "records" && row && !gallery) return res.status(400).json({ error: "La fila requiere una galería." });
+
+            let query = db.from("sepulturas")
+                .select(scope === "locations"
+                    ? "id, pabellon, galeria, fila"
+                    : "id, serial, cementerio_id, codigo_original, codigo_inventario, pabellon, galeria, fila, estado, observaciones")
+                .eq("cementerio_id", cemeteryId);
+            if (pavilion) query = query.eq("pabellon", pavilion);
+            if (gallery) query = query.eq("galeria", gallery);
+            if (row) query = query.eq("fila", row);
+            const selectedVaults = await fetchAllPages(() => query
+                .order("pabellon").order("galeria").order("fila").order("id"));
+
+            if (scope === "locations") {
+                return res.status(200).json({ authenticated: true, ubicaciones: selectedVaults });
+            }
+            if (!selectedVaults.length) {
+                return res.status(200).json({ authenticated: true, sepulturas: [], fallecidos: [], fotografias: [] });
+            }
+            const ids = selectedVaults.map(v => v.id);
+            const [people, photos] = await Promise.all([
+                fetchByVaultIds(
+                    chunk => db.from("fallecidos")
+                        .select("id, sepultura_id, nombre_completo, es_nn, identificador_complementario, fecha_nacimiento, fecha_fallecimiento, edad_inscrita, dedicatoria")
+                        .in("sepultura_id", chunk).order("nombre_completo").order("id"),
+                    ids
+                ),
+                fetchByVaultIds(
+                    chunk => db.from("sepultura_fotos")
+                        .select("id, sepultura_id, tipo_fotografia, nombre_original, tipo_archivo, tamano_bytes, creado_en")
+                        .in("sepultura_id", chunk).order("id"),
+                    ids
+                )
+            ]);
+            return res.status(200).json({ authenticated: true, sepulturas: selectedVaults, fallecidos: people, fotografias: photos });
+        }
+
         const [cemResult, vaults] = await Promise.all([
             db.from("cementerios")
                 .select("id, nombre, estado")
