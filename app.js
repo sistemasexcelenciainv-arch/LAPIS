@@ -1166,7 +1166,7 @@ const fieldIdentificadorComplementario =
 
  
 
-    const helperCanvas = document.getElementById('helperCanvas');
+    const helperCanvas = document.getElementById('helperCanvas') || document.createElement('canvas');
 
  
 
@@ -1725,6 +1725,9 @@ const fieldIdentificadorComplementario =
         const f = item.ficha || createEmptyFichaState();
 
         fieldCodigoOriginal.value = f.codigoOriginal || '#FILA/0 #P0 G0';
+        // La ubicación física es compartida por todas las fotos del lote.
+        // Recalcular tras cargar la ficha evita restaurar el código predeterminado.
+        syncCodigoOriginalFromLocation();
 
         fieldSerialManual.value = f.serialManual || '';
 
@@ -1822,6 +1825,7 @@ const fieldIdentificadorComplementario =
             btnScanNow.disabled = true;
 
             fieldCodigoOriginal.value = '#FILA/0 #P0 G0';
+            syncCodigoOriginalFromLocation();
 
             fieldSerialManual.value = '';
 
@@ -5519,6 +5523,7 @@ Devuelve únicamente el objeto JSON solicitado, con la transcripción íntegra y
         if (!confirmed) return;
 
         fieldCodigoOriginal.value = '#FILA/0 #P0 G0';
+        syncCodigoOriginalFromLocation();
         fieldSerialManual.value = '';
         fieldEstado.value = 'Legible';
 
@@ -5535,6 +5540,7 @@ Devuelve únicamente el objeto JSON solicitado, con la transcripción íntegra y
         loadPersonIntoInputs(0);
         fieldInscripcionCompleta.value = '';
         updateFichaStatusBadge(false);
+        updateRecordSaveStatus('dirty');
 
         bovedaImageSource = null;
         bovedaFileInput.value = '';
@@ -5603,6 +5609,7 @@ Devuelve únicamente el objeto JSON solicitado, con la transcripción íntegra y
  
 
         fieldCodigoOriginal.value = '#FILA/0 #P0 G0';
+        syncCodigoOriginalFromLocation();
 
         fieldSerialManual.value = '';
 
@@ -5647,6 +5654,8 @@ Devuelve únicamente el objeto JSON solicitado, con la transcripción íntegra y
         bovedaUploadLabel.textContent = 'Subir Foto Bóveda';
 
  
+
+        updateRecordSaveStatus('unsaved');
 
         setEngine(activeEngine);
 
