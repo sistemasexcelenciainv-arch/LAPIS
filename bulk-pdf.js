@@ -131,7 +131,7 @@ async function generate(){
   if(!vaults.length)throw new Error("No se encontraron bóvedas para los filtros seleccionados.");
   const peopleMap=new Map(),photoMap=new Map();(data.fallecidos||[]).forEach(p=>{const k=String(p.sepultura_id);if(!peopleMap.has(k))peopleMap.set(k,[]);peopleMap.get(k).push(p);});
   (data.fotografias||[]).forEach(p=>{const k=String(p.sepultura_id);if(!photoMap.has(k))photoMap.set(k,[]);photoMap.get(k).push(p);});
-  const zip=new JSZip(),root=zip.folder("LAPIS"),warnings=[];let done=0;
+  const zip=new JSZip(),root=zip,warnings=[];let done=0;
   for(const v of vaults){
    const people=peopleMap.get(String(v.id))||[],photos=photoMap.get(String(v.id))||[];
    const lp=photos.find(p=>String(p.tipo_fotografia).toLowerCase()==="lapida")||photos[0],gp=photos.find(p=>["boveda","general"].includes(String(p.tipo_fotografia).toLowerCase()));
