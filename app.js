@@ -314,11 +314,26 @@ if (excelFormSectionForSaveStatus) {
     });
 }
 
-['fieldPabellon', 'fieldGaleria', 'fieldFila'].forEach(id => {
+// La tarjeta física es compartida por todas las lápidas del lote.
+function invalidateBatchSavesForSharedLocation() {
+    if (Array.isArray(lapidasBatch)) {
+        lapidasBatch.forEach(item => {
+            item.savedToDatabase = false;
+            if (item.ficha) item.ficha.savedToDatabase = false;
+        });
+    }
+    updateRecordSaveStatus('dirty');
+}
+
+['fieldCementerio', 'fieldPabellon', 'fieldGaleria', 'fieldFila'].forEach(id => {
     const field = document.getElementById(id);
     if (!field) return;
     ['input', 'change'].forEach(eventName => {
-        field.addEventListener(eventName, syncCodigoOriginalFromLocation);
+        field.addEventListener(eventName, () => {
+            if (id !== 'fieldCementerio') syncCodigoOriginalFromLocation();
+            // Cambiar la ubicación altera el destino de guardado de cada foto del lote.
+            invalidateBatchSavesForSharedLocation();
+        });
     });
 });
 
