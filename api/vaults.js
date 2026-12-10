@@ -90,6 +90,63 @@ module.exports = async function handler(req, res) {
             });
         }
 
+        // Datos de estudios e informes, integrados en esta función existente
+        // para no añadir una nueva Serverless Function al proyecto.
+        if (String(req.query.mode || "") === "reports") {
+            const [cemResult, vaultRows, peopleRows] = await Promise.all([
+                db.from("cementerios").select("id, nombre, estado").order("nombre"),
+                fetchAllPages(() => db.from("sepulturas")
+                    .select("id, serial, cementerio_id, estado, creado_en, actualizado_en")
+                    .order("id")),
+                fetchAllPages(() => db.from("fallecidos")
+                    .select("id, sepultura_id, nombre_completo, es_nn, creado_en, actualizado_en")
+                    .order("id"))
+            ]);
+            if (cemResult.error) throw cemResult.error;
+            const cemRows = cemResult.data || [];
+            const vaultById = new Map(vaultRows.map(v => [String(v.id), v]));
+            const cemeteryStats = cemRows.map(cem => {
+                const vaults = vaultRows.filter(v => String(v.cementerio_id) === String(cem.id));
+                const ids = new Set(vaults.map(v => String(v.id)));
+                const people = peopleRows.filter(p => ids.has(String(p.sepultura_id)));
+                const nn = people.filter(p => p.es_nn === true).length;
+                return { id:cem.id,nombre:cem.nombre,activo:cem.estado===true,total_bovedas:vaults.length,
+                    bovedas_libres:vaults.filter(v=>v.estado==="Libre").length,
+                    bovedas_no_libres:vaults.filter(v=>v.estado!=="Libre").length,
+                    total_personas:people.length,personas_nn:nn,personas_identificadas:people.length-nn };
+            });
+            const toTime = value => { const t=value?Date.parse(value):NaN; return Number.isFinite(t)?t:null; };
+            const events=[];
+            const addEvent=(record,kind,label,cemeteryId,created,updated,detail)=>{
+                const a=toTime(created),b=toTime(updated),edited=a!==null&&b!==null&&b>a+1000;
+                const date=edited?updated:created,timestamp=toTime(date);if(timestamp===null)return;
+                events.push({id:String(record.id)+"-"+kind+(edited?"-edit":"-create"),cementerio_id:cemeteryId,
+                    tipo:edited?"Edición":"Creación",entidad:label,detalle:detail,fecha:date,timestamp});
+            };
+            for(const v of vaultRows)addEvent(v,"boveda","Bóveda",v.cementerio_id,v.creado_en,v.actualizado_en,"Bóveda "+(v.serial||("#"+v.id)));
+            for(const p of peopleRows){const v=vaultById.get(String(p.sepultura_id));if(!v)continue;
+                addEvent(p,"persona",p.es_nn===true?"Persona N.N.":"Persona identificada",v.cementerio_id,p.creado_en,p.actualizado_en,
+                    p.es_nn===true?"N.N.":(p.nombre_completo||"Persona sin nombre"));}
+            events.sort((a,b)=>b.timestamp-a.timestamp);
+            const latestMovements=events.slice(0,60).map(({timestamp,...event})=>event);
+            const makeMonths=()=>{const months=[],now=new Date();for(let offset=11;offset>=0;offset--){
+                const date=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-offset,1));
+                months.push({key:date.toISOString().slice(0,7),etiqueta:new Intl.DateTimeFormat("es-CO",{month:"short",year:"2-digit",timeZone:"UTC"}).format(date),nn:0,identificadas:0,bovedas:0});}
+                return months;};
+            const growthByCemetery={};for(const cem of cemRows)growthByCemetery[String(cem.id)]=makeMonths();
+            const monthMaps=new Map(Object.entries(growthByCemetery).map(([id,rows])=>[id,new Map(rows.map(item=>[item.key,item]))]));
+            const globalMonths=makeMonths(),globalMap=new Map(globalMonths.map(item=>[item.key,item]));
+            for(const p of peopleRows){const v=vaultById.get(String(p.sepultura_id));if(!v||!p.creado_en)continue;
+                const key=String(p.creado_en).slice(0,7),id=String(v.cementerio_id);
+                for(const target of [monthMaps.get(id)?.get(key),globalMap.get(key)]){if(!target)continue;if(p.es_nn===true)target.nn++;else target.identificadas++;}}
+            for(const v of vaultRows){if(!v.creado_en)continue;const key=String(v.creado_en).slice(0,7),id=String(v.cementerio_id);
+                for(const target of [monthMaps.get(id)?.get(key),globalMap.get(key)])if(target)target.bovedas++;}
+            return res.status(200).json({authenticated:true,funcionario:{username:funcionario.username,rol:funcionario.rol},
+                generado_en:new Date().toISOString(),resumen:{cementerios:cemRows.length,bovedas:vaultRows.length,personas:peopleRows.length,
+                    nn:peopleRows.filter(p=>p.es_nn===true).length,identificadas:peopleRows.filter(p=>p.es_nn!==true).length,movimientos_disponibles:events.length},
+                cementerios:cemeteryStats,crecimiento:globalMonths,crecimiento_por_cementerio:growthByCemetery,movimientos:latestMovements});
+        }
+
         // Modo especializado para descarga masiva. Reutiliza esta función
         // para respetar el límite de funciones Serverless del plan Hobby.
         if (String(req.query.mode || "") === "bulk-pdf-data") {
