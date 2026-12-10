@@ -81,7 +81,7 @@ function updateSummary(){
  if(valid){const gal=s==="pavilion"?"GALERIA N":"GALERIA "+g,fil=s==="row"?"FILA "+r:"FILA N";$("#lbpTree").innerHTML="<b>Estructura del ZIP</b><br>PABELLON "+p+" / "+gal+" / "+fil+" / <b>PDFS INDIVIDUALES POR BOVEDA</b><br>Un PDF independiente por bóveda, ordenado numéricamente.";}
 }
 async function fetchRecords(){
- const s=$("#lbpScope").value,params=new URLSearchParams({mode:"records",cementerio_id:$("#lbpCemetery").value,pabellon:$("#lbpPavilion").value});
+ const s=$("#lbpScope").value,params=new URLSearchParams({cementerio_id:$("#lbpCemetery").value,pabellon:$("#lbpPavilion").value});
  if(s!=="pavilion")params.set("galeria",$("#lbpGallery").value);if(s==="row")params.set("fila",$("#lbpRow").value);
  const r=await fetch("/api/vaults?mode=bulk-pdf-data&scope=records&"+params.toString(),{credentials:"same-origin",cache:"no-store"}),d=await r.json().catch(()=>({}));
  if(!r.ok||!d.authenticated)throw new Error(d.error||"No fue posible consultar las bóvedas.");return d;
