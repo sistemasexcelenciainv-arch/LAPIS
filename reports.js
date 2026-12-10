@@ -109,6 +109,7 @@
                         <div><h1>Estudios e informes</h1><p>Análisis estadístico de los cementerios de LAPIS</p></div>
                     </div>
                     <div class="lr-actions">
+                        <button class="lr-btn" id="lrBulkPdf" type="button">⇩ Descarga masiva PDF</button>
                         <button class="lr-btn" id="lrRefresh" type="button">↻ Actualizar datos</button>
                         <button class="lr-btn primary" id="lrClose" type="button">← Volver al panel</button>
                     </div>
@@ -123,6 +124,10 @@
             </div>`;
         document.body.appendChild(panel);
         panel.querySelector("#lrClose").addEventListener("click", close);
+        panel.querySelector("#lrBulkPdf").addEventListener("click", () => {
+            if (window.LAPISBulkPdf) window.LAPISBulkPdf.open(data?.cementerios || []);
+            else window.alert("La herramienta de descarga masiva todavía no está disponible.");
+        });
         panel.querySelector("#lrRefresh").addEventListener("click", load);
         panel.querySelector("#lrCemetery").addEventListener("change", event => {
             selectedCemetery = event.target.value;
