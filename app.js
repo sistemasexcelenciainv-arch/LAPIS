@@ -244,6 +244,86 @@ async function optimizarFotoParaRegistro(imageSource) {
 
 const btnSaveRecord = document.getElementById('btnSaveRecord');
 
+// ============================================
+// LAPIS - INDICADOR REAL DE GUARDADO
+// ============================================
+
+const recordSaveStatusBadge = document.getElementById('recordSaveStatusBadge');
+
+function updateRecordSaveStatus(state) {
+    if (recordSaveStatusBadge) {
+        const states = {
+            unsaved: {
+                label: 'Sin guardar',
+                classes: 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-200'
+            },
+            dirty: {
+                label: 'Cambios sin guardar',
+                classes: 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-200'
+            },
+            saving: {
+                label: 'Guardando...',
+                classes: 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-900 border border-blue-200'
+            },
+            saved: {
+                label: 'Guardada',
+                classes: 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-900 border border-emerald-200'
+            },
+            error: {
+                label: 'Error al guardar',
+                classes: 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-900 border border-rose-200'
+            }
+        };
+        const current = states[state] || states.unsaved;
+        recordSaveStatusBadge.textContent = '● ' + current.label;
+        recordSaveStatusBadge.className = current.classes;
+        recordSaveStatusBadge.setAttribute('aria-live', 'polite');
+        recordSaveStatusBadge.dataset.state = state;
+    }
+
+    // El estado se conserva por separado para cada fotografía del lote.
+    if (typeof lapidasBatch !== 'undefined' &&
+        typeof activeLapidaIndex !== 'undefined' &&
+        activeLapidaIndex >= 0 &&
+        lapidasBatch[activeLapidaIndex]) {
+        const item = lapidasBatch[activeLapidaIndex];
+        item.savedToDatabase = state === 'saved';
+        if (item.ficha) item.ficha.savedToDatabase = state === 'saved';
+    }
+}
+
+function syncCodigoOriginalFromLocation() {
+    const pabellon = document.getElementById('fieldPabellon')?.value.trim() || '0';
+    const galeria = document.getElementById('fieldGaleria')?.value.trim() || '0';
+    const fila = document.getElementById('fieldFila')?.value.trim() || '0';
+    const codigo = document.getElementById('fieldCodigoOriginal');
+
+    if (!codigo) return;
+
+    codigo.value = '#FILA/' + fila + ' #P' + pabellon + ' G' + galeria;
+}
+
+const excelFormSectionForSaveStatus = document.getElementById('excelFormSection');
+if (excelFormSectionForSaveStatus) {
+    ['input', 'change'].forEach(eventName => {
+        excelFormSectionForSaveStatus.addEventListener(eventName, event => {
+            if (event.target.matches('input, select, textarea')) {
+                updateRecordSaveStatus('dirty');
+            }
+        });
+    });
+}
+
+['fieldPabellon', 'fieldGaleria', 'fieldFila'].forEach(id => {
+    const field = document.getElementById(id);
+    if (!field) return;
+    ['input', 'change'].forEach(eventName => {
+        field.addEventListener(eventName, syncCodigoOriginalFromLocation);
+    });
+});
+
+
+
  
 
 if (btnSaveRecord) {
@@ -440,6 +520,8 @@ const fallecidos = peopleRecords
 
  
 
+        updateRecordSaveStatus('saving');
+
         btnSaveRecord.disabled = true;
 
         btnSaveRecord.textContent = 'Optimizando foto...';
@@ -554,6 +636,9 @@ const fallecidos = peopleRecords
 
  
 
+            updateRecordSaveStatus('saved');
+            if (typeof saveActiveLapidaState === 'function') saveActiveLapidaState();
+
             console.log('[LAPIS] Registro confirmado:', result);
 
  
@@ -579,6 +664,8 @@ const fallecidos = peopleRecords
         } catch (error) {
 
  
+
+            updateRecordSaveStatus('error');
 
             console.error('[LAPIS] Error guardando registro:', error);
 
@@ -1465,7 +1552,9 @@ const fieldIdentificadorComplementario =
 
             extractedText: extractedText.value,
 
-            isCompleted: fichaStatusBadge.textContent !== 'Pendiente'
+            isCompleted: fichaStatusBadge.textContent !== 'Pendiente',
+
+            savedToDatabase: item.savedToDatabase === true || item.ficha?.savedToDatabase === true
 
         };
 
@@ -1668,8 +1757,7 @@ const fieldIdentificadorComplementario =
         updateWordCount();
 
         updateFichaStatusBadge(Boolean(f.isCompleted), f.estado);
-
- 
+        updateRecordSaveStatus(item.savedToDatabase === true || f.savedToDatabase === true ? 'saved' : 'unsaved');
 
         renderBatchTray();
 
@@ -1746,6 +1834,7 @@ const fieldIdentificadorComplementario =
             fieldInscripcionCompleta.value = '';
 
             updateFichaStatusBadge(false);
+            updateRecordSaveStatus('unsaved');
 
             renderBatchTray();
 
@@ -3262,6 +3351,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
         const ficha = buildFichaFromLocalText(txt);
 
         applyFichaObjectToDOM(ficha);
+        updateRecordSaveStatus('dirty');
 
         saveActiveLapidaState();
 
