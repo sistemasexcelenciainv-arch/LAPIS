@@ -304,6 +304,91 @@
                 gap:9px;
                 margin-top:14px;
             }
+            .lv-filename-overlay {
+                position:fixed;
+                inset:0;
+                z-index:960000;
+                display:flex;
+                align-items:center;
+                justify-content:center;
+                padding:18px;
+                background:rgba(15,23,42,.58);
+            }
+            .lv-filename-dialog {
+                width:min(460px,100%);
+                padding:22px;
+                border:1px solid #e2e8f0;
+                border-radius:18px;
+                background:#fff;
+                box-shadow:0 24px 70px rgba(15,23,42,.28);
+            }
+            .lv-filename-dialog h3 {
+                margin:0 0 7px;
+                color:#172033;
+                font-size:18px;
+            }
+            .lv-filename-dialog p {
+                margin:0 0 16px;
+                color:#64748b;
+                font-size:13px;
+                line-height:1.5;
+            }
+            .lv-filename-dialog label {
+                display:block;
+                margin-bottom:7px;
+                color:#475569;
+                font-size:12px;
+                font-weight:800;
+            }
+            .lv-filename-dialog input {
+                width:100%;
+                padding:12px;
+                border:1px solid #cbd5e1;
+                border-radius:10px;
+                color:#172033;
+                background:#fff;
+                font:inherit;
+                font-size:14px;
+                outline:none;
+            }
+            .lv-filename-dialog input:focus {
+                border-color:#2563eb;
+                box-shadow:0 0 0 3px rgba(37,99,235,.12);
+            }
+            .lv-filename-hint {
+                margin-top:7px;
+                color:#64748b;
+                font-size:11px;
+            }
+            .lv-filename-error {
+                display:none;
+                margin-top:8px;
+                color:#b91c1c;
+                font-size:12px;
+                font-weight:700;
+            }
+            .lv-filename-actions {
+                display:flex;
+                justify-content:flex-end;
+                flex-wrap:wrap;
+                gap:9px;
+                margin-top:19px;
+            }
+            .lv-filename-actions button {
+                border:0;
+                border-radius:9px;
+                padding:10px 14px;
+                font-weight:750;
+                cursor:pointer;
+            }
+            .lv-filename-cancel {
+                color:#334155;
+                background:#f1f5f9;
+            }
+            .lv-filename-confirm {
+                color:#fff;
+                background:#1d4ed8;
+            }
             .lv-message {
                 display:none;
                 margin:12px 0;
@@ -969,6 +1054,83 @@ ${(() => {
     }
 
 
+    function sanitizePdfFilename(value) {
+        return String(value ?? "")
+            .replace(/[\u0000-\u001f<>:"/\\|?*]/g, "-")
+            .replace(/\s+/g, " ")
+            .trim()
+            .replace(/\.pdf$/i, "")
+            .replace(/[. -]+$/g, "")
+            .replace(/^\s+|\s+$/g, "")
+            .slice(0, 120)
+            .trim();
+    }
+
+    function requestPdfFilename(suggestedName) {
+        return new Promise(resolve => {
+            const overlay = document.createElement("div");
+            overlay.className = "lv-filename-overlay";
+            overlay.innerHTML = [
+                '<form class="lv-filename-dialog" role="dialog" aria-modal="true" aria-labelledby="lvFilenameTitle">',
+                '<h3 id="lvFilenameTitle">Nombre del archivo PDF</h3>',
+                '<p>Escribe cómo quieres que se llame el archivo antes de descargarlo.</p>',
+                '<label for="lvPdfFilename">Nombre para guardar</label>',
+                '<input id="lvPdfFilename" type="text" maxlength="120" autocomplete="off" value="',
+                esc(suggestedName),
+                '" placeholder="Escribe el nombre del PDF" />',
+                '<div class="lv-filename-hint">La extensión .pdf se agregará automáticamente.</div>',
+                '<div class="lv-filename-error" id="lvFilenameError">Escribe un nombre válido para el archivo.</div>',
+                '<div class="lv-filename-actions">',
+                '<button type="button" class="lv-filename-cancel">Cancelar</button>',
+                '<button type="submit" class="lv-filename-confirm">Continuar y descargar</button>',
+                '</div></form>'
+            ].join("");
+            document.body.appendChild(overlay);
+
+            const form = overlay.querySelector("form");
+            const input = overlay.querySelector("#lvPdfFilename");
+            const error = overlay.querySelector("#lvFilenameError");
+            let finished = false;
+
+            const finish = value => {
+                if (finished) return;
+                finished = true;
+                document.removeEventListener("keydown", onKeyDown);
+                overlay.remove();
+                resolve(value);
+            };
+
+            const onKeyDown = event => {
+                if (event.key === "Escape") {
+                    event.preventDefault();
+                    finish(null);
+                }
+            };
+
+            form.addEventListener("submit", event => {
+                event.preventDefault();
+                const filename = sanitizePdfFilename(input.value);
+                if (!filename) {
+                    error.style.display = "block";
+                    input.focus();
+                    return;
+                }
+                finish(filename);
+            });
+
+            overlay.querySelector(".lv-filename-cancel")
+                .addEventListener("click", () => finish(null));
+
+            overlay.addEventListener("click", event => {
+                if (event.target === overlay) finish(null);
+            });
+
+            document.addEventListener("keydown", onKeyDown);
+            input.focus();
+            input.select();
+        });
+    }
+
     async function downloadVaultPdf(vaultId, button) {
 
         const originalText = button.textContent;
@@ -998,6 +1160,33 @@ ${(() => {
             const photos = (data.fotografias || []).filter(p =>
                 String(p.sepultura_id) === String(vault.id)
             );
+
+            const serial = vault.serial || "SEP-" + vault.id;
+            const isNNPerson = person =>
+                person?.es_nn === true ||
+                /^N\.?\s*N\.?$/i.test(String(person?.nombre_completo || "").trim());
+
+            const firstNNWithProtocol = people.find(person =>
+                isNNPerson(person) &&
+                String(person.identificador_complementario || "").trim()
+            );
+            const firstNNProtocol = firstNNWithProtocol
+                ? String(firstNNWithProtocol.identificador_complementario).trim()
+                : "";
+
+            const suggestedSafeSerial = String(serial)
+                .replace(/[^a-zA-Z0-9_-]/g, "_");
+            const suggestedSafeProtocol = firstNNProtocol
+                ? "_" + firstNNProtocol.replace(/[^a-zA-Z0-9_-]/g, "_")
+                : "";
+            const suggestedFilename = "LAPIS_" + suggestedSafeSerial + suggestedSafeProtocol;
+
+            // Pedir el nombre antes de iniciar la generación del documento.
+            const chosenFilename = await requestPdfFilename(suggestedFilename);
+            if (chosenFilename === null) return;
+
+            button.disabled = true;
+            button.textContent = "Generando PDF...";
 
             const lapidaPhoto = photos.find(p =>
                 String(p.tipo_fotografia).toLowerCase() === "lapida"
@@ -1044,30 +1233,10 @@ ${(() => {
             const margin = 15;
             const contentW = pageW - margin * 2;
 
-            const serial = vault.serial || `SEP-${vault.id}`;
-
             const location =
                 `Pabellón ${vault.pabellon} · ` +
                 `Galería ${vault.galeria} · ` +
                 `Fila ${vault.fila}`;
-
-            const safeName = String(serial).replace(
-                /[^a-zA-Z0-9_-]/g,
-                "_"
-            );
-
-            const isNNPerson = person =>
-                person?.es_nn === true ||
-                /^N\.?\s*N\.?$/i.test(String(person?.nombre_completo || "").trim());
-
-            const firstNNWithProtocol = people.find(person =>
-                isNNPerson(person) &&
-                String(person.identificador_complementario || "").trim()
-            );
-
-            const firstNNProtocol = firstNNWithProtocol
-                ? String(firstNNWithProtocol.identificador_complementario).trim().replace(/[^a-zA-Z0-9_-]/g, "_")
-                : "";
 // ENCABEZADO
 
             function header(title) {
@@ -1435,7 +1604,7 @@ pdf.setTextColor(51, 65, 85);
 
             // DESCARGAR
 
-            pdf.save(`LAPIS_${safeName}${firstNNProtocol ? `_${firstNNProtocol}` : ''}.pdf`);
+            pdf.save(chosenFilename + ".pdf");
 
             showMessage(
                 `PDF de ${serial} generado correctamente.`,
