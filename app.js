@@ -3658,7 +3658,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
                 doc.text(heading, margin, 11);
                 doc.setFont('helvetica', 'normal');
                 doc.setFontSize(9);
-                doc.text(`Bóveda: ${activeItem.bovedaSerial || f.bovedaSerial || currentBovedaSerial || f.serialManual || 'N/D'} | Código: ${codigoActual}`, margin, 18);
+                doc.text(`Bóveda: ${activeItem.bovedaSerial || f.bovedaSerial || (activeLapidaIndex < 0 ? currentBovedaSerial : '') || f.serialManual || 'N/D'} | Código: ${codigoActual}`, margin, 18);
                 cursorY = 32;
             };
 doc.setTextColor(30, 41, 59);
