@@ -1009,7 +1009,19 @@ ${(() => {
                 "_"
             );
 
-            // ENCABEZADO
+            const isNNPerson = person =>
+                person?.es_nn === true ||
+                /^N\.?\s*N\.?$/i.test(String(person?.nombre_completo || "").trim());
+
+            const firstNNWithProtocol = people.find(person =>
+                isNNPerson(person) &&
+                String(person.identificador_complementario || "").trim()
+            );
+
+            const firstNNProtocol = firstNNWithProtocol
+                ? String(firstNNWithProtocol.identificador_complementario).trim().replace(/[^a-zA-Z0-9_-]/g, "_")
+                : "";
+// ENCABEZADO
 
             function header(title) {
 
@@ -1212,7 +1224,7 @@ ${(() => {
             pdf.setFontSize(11);
 
             pdf.text(
-                `FALLECIDOS REGISTRADOS: ${people.length}`,
+                `FALLECIDOS REGISTRADOS: ${people.length} · N.N.: ${people.filter(isNNPerson).length}`,
                 margin,
                 y
             );
@@ -1235,14 +1247,16 @@ ${(() => {
 
                 const person = people[i];
 
+                const esNN = isNNPerson(person);
+                const protocoloNN = String(person.identificador_complementario || "").trim();
+
                 const details = [
                     `Nacimiento: ${person.fecha_nacimiento || "No registrado"}`,
                     `Fallecimiento: ${person.fecha_fallecimiento || "No registrado"}`,
                     `Edad inscrita: ${person.edad_inscrita || "No registrada"}`
                 ];
 
-                if (y > 260) {
-
+                if (y > 238) {
                     pdf.addPage();
                     header("DATOS DE FALLECIDOS");
                     y = 39;
@@ -1258,7 +1272,15 @@ ${(() => {
                     y
                 );
 
-                pdf.setTextColor(51, 65, 85);
+                if (esNN) {
+                    y = addParagraph(
+                        `N.º de protocolo: ${protocoloNN || "No registrado"}`,
+                        margin + 3,
+                        y,
+                        { fontSize: 9 }
+                    );
+                }
+pdf.setTextColor(51, 65, 85);
                 pdf.setFont("helvetica", "normal");
 
                 for (const detail of details) {
@@ -1366,7 +1388,7 @@ ${(() => {
 
             // DESCARGAR
 
-            pdf.save(`LAPIS_${safeName}.pdf`);
+            pdf.save(`LAPIS_${safeName}${firstNNProtocol ? `_${firstNNProtocol}` : ''}.pdf`);
 
             showMessage(
                 `PDF de ${serial} generado correctamente.`,
