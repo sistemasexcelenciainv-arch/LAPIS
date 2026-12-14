@@ -12,6 +12,13 @@
     let selectedPersonType = "all";
     let currentUserRole = "";
     
+    const normalizeSearchText = value => String(value ?? "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, " ")
+        .trim();
+
     const esc = value => String(value ?? "").replace(
         /[&<>"']/g,
         c => ({
@@ -380,9 +387,9 @@
                     </div>
 
                     <div class="lv-field lv-search">
-                        <label>BUSCAR POR SERIAL, CÓDIGO O NOMBRE</label>
+                        <label>BUSCAR EN TODOS LOS DATOS</label>
                         <input id="lvSearch"
-                            placeholder="Ej. SEP-000001 o nombre del fallecido">
+                            placeholder="Ej. serial, código, nombre, fecha, edad o dedicatoria">
                     </div>
                 </section>
 
@@ -648,22 +655,62 @@ if (selectedPersonType !== "all") {
 }
 
         if (searchTerm) {
+            const terms = normalizeSearchText(searchTerm)
+                .split(/\s+/)
+                .filter(Boolean);
+
             records = records.filter(v => {
                 const associated = people.filter(p =>
-                    p.sepultura_id === v.id
+                    String(p.sepultura_id) === String(v.id)
+                );
+                const vaultPhotos = photos.filter(photo =>
+                    String(photo.sepultura_id) === String(v.id)
+                );
+                const cemetery = (data.cementerios || []).find(c =>
+                    String(c.id) === String(v.cementerio_id)
                 );
 
-                const searchable = [
-                    v.serial,
-                    v.codigo_original,
-                    v.codigo_inventario,
-                ...associated.flatMap(p => [
-    p.nombre_completo,
-    p.identificador_complementario
-])
-                ].join(" ").toLowerCase();
+                // Se indexan los nombres de los campos y sus valores para
+                // permitir búsquedas por cualquier dato visible o relacionado.
+                const searchableValues = [
+                    "serial", v.serial,
+                    "codigo", v.codigo_original,
+                    "codigo inventario", v.codigo_inventario,
+                    "id boveda", v.id,
+                    "cementerio", cemetery?.nombre,
+                    "pabellon", v.pabellon,
+                    "galeria", v.galeria,
+                    "fila", v.fila,
+                    "estado", v.estado,
+                    "observaciones", v.observaciones,
+                    ...associated.flatMap(p => [
+                        "nombre", p.nombre_completo,
+                        "identificador", p.identificador_complementario,
+                        "fecha nacimiento", p.fecha_nacimiento,
+                        "fecha fallecimiento", p.fecha_fallecimiento,
+                        "edad", p.edad_inscrita,
+                        "dedicatoria", p.dedicatoria,
+                        "id fallecido", p.id,
+                        p.es_nn === true ? "N.N. no identificado" : "persona identificada"
+                    ]),
+                    ...vaultPhotos.flatMap(photo => [
+                        "fotografia", photo.tipo_fotografia,
+                        photo.nombre_original,
+                        photo.tipo_archivo,
+                        "id fotografia", photo.id
+                    ])
+                ]
+                    .map(normalizeSearchText)
+                    .filter(Boolean);
 
-                return searchable.includes(searchTerm);
+                // Cada palabra puede coincidir en un campo diferente.
+                // También se compara sin espacios para códigos con/sin guiones.
+                return terms.every(term =>
+                    searchableValues.some(value =>
+                        value.includes(term) ||
+                        value.replace(/\s+/g, "").includes(term)
+                    )
+                );
             });
         }
 
