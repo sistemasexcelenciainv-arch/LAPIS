@@ -99,7 +99,8 @@ async function getPhoto(id){
 function makePdf(vault,people,lapida,general){
  const {jsPDF}=window.jspdf,pdf=new jsPDF({orientation:"portrait",unit:"mm",format:"a4"}),W=210,M=15,C=W-2*M;
  const serial=vault.serial||"SEP-"+vault.id,loc="Pabellón "+vault.pabellon+" · Galería "+vault.galeria+" · Fila "+vault.fila;
- function head(t){pdf.setFillColor(15,23,42);pdf.rect(0,0,W,27,"F");pdf.setTextColor(255,255,255);pdf.setFont("helvetica","bold");pdf.setFontSize(14);pdf.text(t,M,12);pdf.setFont("helvetica","normal");pdf.setFontSize(9);pdf.text(serial,M,20);}
+ const isNN=p=>p?.es_nn===true||/^N\.?\s*N\.?$/i.test(String(p?.nombre_completo||"").trim());
+function head(t){pdf.setFillColor(15,23,42);pdf.rect(0,0,W,27,"F");pdf.setTextColor(255,255,255);pdf.setFont("helvetica","bold");pdf.setFontSize(14);pdf.text(t,M,12);pdf.setFont("helvetica","normal");pdf.setFontSize(9);pdf.text(serial,M,20);}
  function para(t,x,y,size){pdf.setFontSize(size||9);const lines=pdf.splitTextToSize(String(t||""),C);pdf.text(lines,x,y);return y+lines.length*((size||9)*.45)+3;}
  function image(im,y,h){if(!im)return;const ratio=Math.min(C/im.width,h/im.height),w=im.width*ratio,hh=im.height*ratio;pdf.addImage(im.data,"JPEG",(W-w)/2,y,w,hh);}
  function foot(){pdf.setDrawColor(220,226,235);pdf.line(M,285,W-M,285);pdf.setFont("helvetica","normal");pdf.setFontSize(8);pdf.setTextColor(100,116,139);pdf.text("LAPIS - Sistema de inventario funerario",M,291);}
@@ -109,11 +110,11 @@ function makePdf(vault,people,lapida,general){
  pdf.setFont("helvetica","bold");pdf.text("Codigo de inventario:",M,y);pdf.setFont("helvetica","normal");y=para(vault.codigo_inventario||"Sin codigo",M+43,y);
  y+=5;pdf.setFont("helvetica","bold");pdf.setFontSize(11);pdf.text("FOTOGRAFIA DE LA LAPIDA",M,y);y+=6;pdf.setDrawColor(203,213,225);pdf.setFillColor(248,250,252);pdf.roundedRect(M,y,C,125,3,3,"FD");
  if(lapida)image(lapida,y+4,117);else{pdf.setFont("helvetica","italic");pdf.setFontSize(10);pdf.setTextColor(100,116,139);pdf.text("No hay fotografia de lapida registrada.",W/2,y+63,{align:"center"});}
- pdf.addPage();head("DATOS ASOCIADOS A LA BOVEDA");y=39;pdf.setTextColor(30,41,59);pdf.setFont("helvetica","bold");pdf.setFontSize(11);pdf.text("FALLECIDOS REGISTRADOS: "+people.length,M,y);y+=10;
+ pdf.addPage();head("DATOS ASOCIADOS A LA BOVEDA");y=39;pdf.setTextColor(30,41,59);pdf.setFont("helvetica","bold");pdf.setFontSize(11);pdf.text("FALLECIDOS REGISTRADOS: "+people.length+" · N.N.: "+people.filter(isNN).length,M,y);y+=10;
  if(!people.length){pdf.setFont("helvetica","normal");y=para("No hay fallecidos asociados a esta bóveda.",M,y,10);}
- people.forEach((p,i)=>{if(y>260){pdf.addPage();head("DATOS DE FALLECIDOS");y=39;}pdf.setTextColor(6,95,70);pdf.setFont("helvetica","bold");y=para((i+1)+". "+(p.nombre_completo||"Sin nombre registrado"),M,y,10);pdf.setTextColor(51,65,85);pdf.setFont("helvetica","normal");
+ people.forEach((p,i)=>{if(y>238){pdf.addPage();head("DATOS DE FALLECIDOS");y=39;}pdf.setTextColor(6,95,70);pdf.setFont("helvetica","bold");y=para((i+1)+". "+(p.nombre_completo||"Sin nombre registrado"),M,y,10);pdf.setTextColor(51,65,85);pdf.setFont("helvetica","normal");
   ["Nacimiento: "+(p.fecha_nacimiento||"No registrado"),"Fallecimiento: "+(p.fecha_fallecimiento||"No registrado"),"Edad inscrita: "+(p.edad_inscrita||"No registrada")].forEach(t=>{y=para(t,M+3,y,9);});
-  if(p.es_nn&&p.identificador_complementario)y=para("Identificador complementario: "+p.identificador_complementario,M+3,y,9);
+  if(isNN(p))y=para("N.º de protocolo: "+(String(p.identificador_complementario||"").trim()||"No registrado"),M+3,y,9);
   if(p.dedicatoria)y=para("Dedicatoria: "+p.dedicatoria,M+3,y,9);y+=4;
  });
  if(vault.observaciones){if(y>260){pdf.addPage();head("OBSERVACIONES");y=39;}pdf.setTextColor(30,41,59);pdf.setFont("helvetica","bold");pdf.setFontSize(10);pdf.text("OBSERVACIONES",M,y);y+=7;pdf.setFont("helvetica","normal");y=para(vault.observaciones,M,y,9);}
@@ -140,7 +141,9 @@ async function generate(){
    if(gp)try{gi=await getPhoto(gp.id);}catch(e){warnings.push((v.serial||v.id)+": foto general no disponible: "+e.message);}
    const pdf=makePdf(v,people,li,gi),blob=pdf.output("blob");
    const folder=root.folder("PABELLON "+safe(v.pabellon)).folder("GALERIA "+safe(v.galeria)).folder("FILA "+safe(v.fila)).folder("PDFS INDIVIDUALES POR BOVEDA");
-   folder.file(safe(v.serial||("BOVEDA_"+v.id))+".pdf",blob);done++;progress(done,vaults.length,"PDF "+done+" de "+vaults.length+" listo",(v.serial||"Bóveda "+v.id)+" agregado al ZIP.");
+   const firstNN=people.find(p=>isNN(p)&&String(p.identificador_complementario||"").trim());
+    const protocolSuffix=firstNN?"_"+safe(firstNN.identificador_complementario):"";
+    folder.file(safe(v.serial||("BOVEDA_"+v.id))+protocolSuffix+".pdf",blob);done++;progress(done,vaults.length,"PDF "+done+" de "+vaults.length+" listo",(v.serial||"Bóveda "+v.id)+" agregado al ZIP.");
   }
   if(warnings.length)root.file("OBSERVACIONES_DE_DESCARGA.txt","LAPIS - Observaciones de descarga\n\nAlgunas fotografías no pudieron recuperarse:\n"+warnings.join("\n"));
   progress(vaults.length,vaults.length,"Comprimiendo archivos","Creando el ZIP organizado por pabellón, galería y fila...");
