@@ -1058,6 +1058,7 @@ ${(() => {
         return String(value ?? "")
             .replace(/[\u0000-\u001f<>:"/\\|?*]/g, "-")
             .replace(/\s+/g, " ")
+            .trim()
             .replace(/\.pdf$/i, "")
             .replace(/[. -]+$/g, "")
             .replace(/^\s+|\s+$/g, "")
