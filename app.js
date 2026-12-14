@@ -651,15 +651,6 @@ const fallecidos = peopleRecords
 
  
 
-            const serialBovedaGuardado = String(result.sepultura?.serial || '').trim();
-            if (serialBovedaGuardado) {
-                if (activeLapidaIndex >= 0 && lapidasBatch[activeLapidaIndex]) {
-                    lapidasBatch[activeLapidaIndex].bovedaSerial = serialBovedaGuardado;
-                } else {
-                    currentBovedaSerial = serialBovedaGuardado;
-                }
-            }
-
             updateRecordSaveStatus('saved');
             if (typeof saveActiveLapidaState === 'function') saveActiveLapidaState();
 
@@ -1200,9 +1191,7 @@ const fieldIdentificadorComplementario =
 
     let bovedaImageSource = null;
 
-    // Serial real asignado por la base de datos a la bóveda guardada.
-    let currentBovedaSerial = '';
-let mediaStream = null;
+    let mediaStream = null;
 
     let isScanning = false;
 
@@ -1580,8 +1569,6 @@ let mediaStream = null;
 
             isCompleted: fichaStatusBadge.textContent !== 'Pendiente',
 
-            bovedaSerial: item.bovedaSerial || item.ficha?.bovedaSerial || '',
-
             savedToDatabase: item.savedToDatabase === true || item.ficha?.savedToDatabase === true
 
         };
@@ -1856,11 +1843,8 @@ let mediaStream = null;
             syncCodigoOriginalFromLocation();
 
             fieldSerialManual.value = '';
-        currentBovedaSerial = '';
-        if (activeLapidaIndex >= 0 && lapidasBatch[activeLapidaIndex]) {
-            lapidasBatch[activeLapidaIndex].bovedaSerial = '';
-        }
-        fieldEstado.value = 'Legible';
+
+            fieldEstado.value = 'Legible';
 
             peopleRecords = [{ nombre: '', nacimiento: '', fallecimiento: '', edad: '', dedicatoria: '' }];
 
@@ -3648,20 +3632,9 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
             let cursorY = 30;
 
-            const addContinuationPage = (heading) => {
-                doc.addPage();
-                doc.setFillColor(15, 23, 42);
-                doc.rect(0, 0, pageW, 24, 'F');
-                doc.setTextColor(255, 255, 255);
-                doc.setFont('helvetica', 'bold');
-                doc.setFontSize(13);
-                doc.text(heading, margin, 11);
-                doc.setFont('helvetica', 'normal');
-                doc.setFontSize(9);
-                doc.text(`Bóveda: ${activeItem.bovedaSerial || f.bovedaSerial || (activeLapidaIndex < 0 ? currentBovedaSerial : '') || f.serialManual || 'N/D'} | Código: ${codigoActual}`, margin, 18);
-                cursorY = 32;
-            };
-doc.setTextColor(30, 41, 59);
+ 
+
+            doc.setTextColor(30, 41, 59);
 
             doc.setFont('helvetica', 'bold');
 
@@ -3773,57 +3746,73 @@ doc.setTextColor(30, 41, 59);
 
             personasList.forEach((p, pIdx) => {
 
-const esNN = p.es_nn === true || /^N\.?\s*N\.?$/i.test(String(p.nombre || '').trim());
-                const protocoloNN = String(p.identificador_complementario || '').trim();
-                const cardHeight = esNN ? 35 : 29;
-                if (cursorY + cardHeight > pageH - 16) {
-                    addContinuationPage('CONTINUACIÓN — FALLECIDOS REGISTRADOS');
-                }
-const datosY = esNN ? cursorY + 18 : cursorY + 12.5;
-                const dedicatoriaY = esNN ? cursorY + 25 : cursorY + 19;
+                if (cursorY > pageH - 55) return;
 
                 doc.setDrawColor(203, 213, 225);
+
                 doc.setFillColor(255, 255, 255);
-                doc.roundedRect(margin, cursorY, contentW, cardHeight, 2, 2, 'FD');
+
+                doc.roundedRect(margin, cursorY, contentW, 29, 2, 2, 'FD');
+
+ 
 
                 doc.setFont('helvetica', 'bold');
+
                 doc.setFontSize(9.5);
+
                 doc.setTextColor(6, 95, 70);
+
                 doc.text(`Persona ${pIdx + 1}: ${p.nombre || '(Sin nombre registrado)'}`, margin + 3, cursorY + 6);
 
-                if (esNN) {
-                    doc.setFontSize(8.8);
-                    doc.setTextColor(51, 65, 85);
-                    doc.setFont('helvetica', 'bold');
-                    doc.text('Protocolo:', margin + 3, cursorY + 12);
-                    doc.setFont('helvetica', 'normal');
-                    doc.text(protocoloNN || 'No registrado', margin + 25, cursorY + 12);
-                }
+ 
 
-                doc.setFontSize(8.2);
+                doc.setFontSize(8.8);
+
                 doc.setTextColor(51, 65, 85);
-                doc.setFont('helvetica', 'bold');
-                doc.text('Nacimiento:', margin + 3, datosY);
-                doc.setFont('helvetica', 'normal');
-                doc.text(p.nacimiento || '—', margin + 24, datosY);
 
                 doc.setFont('helvetica', 'bold');
-                doc.text('Fallecimiento:', margin + 65, datosY);
+
+                doc.text('Nacimiento:', margin + 3, cursorY + 12.5);
+
                 doc.setFont('helvetica', 'normal');
-                doc.text(p.fallecimiento || '—', margin + 89, datosY);
+
+                doc.text(p.nacimiento || '—', margin + 24, cursorY + 12.5);
+
+ 
 
                 doc.setFont('helvetica', 'bold');
-                doc.text('Edad:', margin + 132, datosY);
+
+                doc.text('Fallecimiento:', margin + 65, cursorY + 12.5);
+
                 doc.setFont('helvetica', 'normal');
-                doc.text(p.edad || '—', margin + 143, datosY);
+
+                doc.text(p.fallecimiento || '—', margin + 89, cursorY + 12.5);
+
+ 
 
                 doc.setFont('helvetica', 'bold');
-                doc.text('Dedicatoria:', margin + 3, dedicatoriaY);
+
+                doc.text('Edad:', margin + 132, cursorY + 12.5);
+
                 doc.setFont('helvetica', 'normal');
+
+                doc.text(p.edad || '—', margin + 143, cursorY + 12.5);
+
+ 
+
+                doc.setFont('helvetica', 'bold');
+
+                doc.text('Dedicatoria:', margin + 3, cursorY + 19);
+
+                doc.setFont('helvetica', 'normal');
+
                 const dedLines = doc.splitTextToSize(p.dedicatoria || '—', contentW - 28);
-                doc.text(dedLines.slice(0, 2), margin + 24, dedicatoriaY);
 
-                cursorY += cardHeight + 3;
+                doc.text(dedLines.slice(0, 2), margin + 24, cursorY + 19);
+
+ 
+
+                cursorY += 32;
 
             });
 
@@ -3844,11 +3833,8 @@ const datosY = esNN ? cursorY + 18 : cursorY + 12.5;
             const inscText = (f.inscripcionCompleta || f.extractedText || '').trim() || 'Sin texto transcrito.';
 
             const inscLines = doc.splitTextToSize(inscText, contentW - 6);
-            const estimatedObservationsHeight = Math.max(24, inscLines.length * 4.5 + 8);
-            if (cursorY + 5 + estimatedObservationsHeight > pageH - 16) {
-                addContinuationPage('CONTINUACIÓN — OBSERVACIONES');
-            }
-            const boxHeight = Math.min(pageH - cursorY - 16, estimatedObservationsHeight);
+
+            const boxHeight = Math.min(pageH - cursorY - 16, Math.max(24, inscLines.length * 4.5 + 8));
 
  
 
@@ -3872,7 +3858,11 @@ const datosY = esNN ? cursorY + 18 : cursorY + 12.5;
 
             doc.setTextColor(100, 116, 139);
 
-// ================= HOJA 2: FOTOGRAFÍA DE LA BÓVEDA =================
+            doc.text(`Página 1 de 2 — ${lapidaLabel} (${codigoActual})`, margin, pageH - 8);
+
+ 
+
+            // ================= HOJA 2: FOTOGRAFÍA DE LA BÓVEDA =================
 
             doc.addPage();
 
@@ -3952,29 +3942,15 @@ const datosY = esNN ? cursorY + 18 : cursorY + 12.5;
 
             doc.setTextColor(100, 116, 139);
 
-const serialBovedaPdf = String(
-                activeItem.bovedaSerial || f.bovedaSerial || currentBovedaSerial ||
-                (/^BOV-\d+$/i.test(String(f.serialManual || '').trim()) ? f.serialManual : '') ||
-                'BOVEDA-SIN-SERIAL'
-            ).trim();
-            const safeSerialBoveda = serialBovedaPdf.replace(/[^a-zA-Z0-9_-]/g, '_');
-            const primerNNConProtocolo = personasList.find(p =>
-                (p.es_nn === true || /^N\.?\s*N\.?$/i.test(String(p.nombre || '').trim())) &&
-                String(p.identificador_complementario || '').trim()
-            );
-            const protocoloArchivo = primerNNConProtocolo
-                ? String(primerNNConProtocolo.identificador_complementario).trim().replace(/[^a-zA-Z0-9_-]/g, '_')
-                : '';
+            doc.text(`Página 2 de 2 — Vista General de la Bóveda (${codigoActual})`, margin, pageH - 8);
+
+ 
+
+            const safeCode = codigoActual.replace(/[^a-zA-Z0-9_-]/g, '_');
+
             const lapidaNumSuffix = activeLapidaIndex >= 0 ? `_lapida${activeLapidaIndex + 1}` : '';
-            const totalPages = doc.internal.getNumberOfPages();
-            for (let pageNumber = 1; pageNumber <= totalPages; pageNumber++) {
-                doc.setPage(pageNumber);
-                doc.setFont('helvetica', 'normal');
-                doc.setFontSize(8);
-                doc.setTextColor(100, 116, 139);
-                doc.text(`LAPIS — Página ${pageNumber} de ${totalPages}`, margin, pageH - 8);
-            }
-            doc.save(`${safeSerialBoveda}${protocoloArchivo ? `_${protocoloArchivo}` : ''}${lapidaNumSuffix}.pdf`);
+
+            doc.save(`ficha_individual_${safeCode || 'registro'}${lapidaNumSuffix}.pdf`);
 
             showToast(`PDF individual descargado (${lapidaLabel} + Bóveda).`, 'success');
 
@@ -5612,7 +5588,7 @@ Devuelve únicamente el objeto JSON solicitado, con la transcripción íntegra y
         renderBatchTray();
 
         currentImageSource = null;
-        currentBovedaSerial = '';
+
         fileInput.value = '';
 
         imagePreview.src = '';
