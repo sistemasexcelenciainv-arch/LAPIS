@@ -112,7 +112,7 @@ function head(t){pdf.setFillColor(15,23,42);pdf.rect(0,0,W,27,"F");pdf.setTextCo
  if(lapida)image(lapida,y+4,117);else{pdf.setFont("helvetica","italic");pdf.setFontSize(10);pdf.setTextColor(100,116,139);pdf.text("No hay fotografia de lapida registrada.",W/2,y+63,{align:"center"});}
  pdf.addPage();head("DATOS ASOCIADOS A LA BOVEDA");y=39;pdf.setTextColor(30,41,59);pdf.setFont("helvetica","bold");pdf.setFontSize(11);pdf.text("FALLECIDOS REGISTRADOS: "+people.length+" · N.N.: "+people.filter(isNN).length,M,y);y+=10;
  if(!people.length){pdf.setFont("helvetica","normal");y=para("No hay fallecidos asociados a esta bóveda.",M,y,10);}
- people.forEach((p,i)=>{if(y>260){pdf.addPage();head("DATOS DE FALLECIDOS");y=39;}pdf.setTextColor(6,95,70);pdf.setFont("helvetica","bold");y=para((i+1)+". "+(p.nombre_completo||"Sin nombre registrado"),M,y,10);pdf.setTextColor(51,65,85);pdf.setFont("helvetica","normal");
+ people.forEach((p,i)=>{if(y>238){pdf.addPage();head("DATOS DE FALLECIDOS");y=39;}pdf.setTextColor(6,95,70);pdf.setFont("helvetica","bold");y=para((i+1)+". "+(p.nombre_completo||"Sin nombre registrado"),M,y,10);pdf.setTextColor(51,65,85);pdf.setFont("helvetica","normal");
   ["Nacimiento: "+(p.fecha_nacimiento||"No registrado"),"Fallecimiento: "+(p.fecha_fallecimiento||"No registrado"),"Edad inscrita: "+(p.edad_inscrita||"No registrada")].forEach(t=>{y=para(t,M+3,y,9);});
   if(isNN(p))y=para("N.º de protocolo: "+(String(p.identificador_complementario||"").trim()||"No registrado"),M+3,y,9);
   if(p.dedicatoria)y=para("Dedicatoria: "+p.dedicatoria,M+3,y,9);y+=4;
