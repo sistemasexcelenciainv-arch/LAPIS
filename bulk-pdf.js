@@ -5,6 +5,7 @@ const $=s=>modal.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const n=v=>Number.isSafeInteger(Number(v))&&Number(v)>0?Number(v):null;
 const cmp=(a,b)=>Number(a||0)-Number(b||0);
+const isNN=p=>p?.es_nn===true||/^N\.?\s*N\.?$/i.test(String(p?.nombre_completo||"").trim());
 const css="#lapisBulkPdf{position:fixed;inset:0;z-index:980000;overflow:auto;background:rgba(15,23,42,.58);backdrop-filter:blur(5px);padding:24px 14px;font-family:Inter,Arial,sans-serif;color:#172033}"+
 "#lapisBulkPdf *{box-sizing:border-box}.lbp-dialog{width:min(760px,100%);margin:3vh auto;background:#fff;border:1px solid #e2e8f0;border-radius:22px;box-shadow:0 24px 80px rgba(15,23,42,.25);overflow:hidden}"+
 ".lbp-head{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:22px 24px;background:linear-gradient(120deg,#eff6ff,#f8fafc);border-bottom:1px solid #e5eaf2}.lbp-head h2{font-size:20px;margin:0;font-weight:850;color:#172b4d}.lbp-head p{margin:5px 0 0;color:#718096;font-size:12px}"+
@@ -99,7 +100,6 @@ async function getPhoto(id){
 function makePdf(vault,people,lapida,general){
  const {jsPDF}=window.jspdf,pdf=new jsPDF({orientation:"portrait",unit:"mm",format:"a4"}),W=210,M=15,C=W-2*M;
  const serial=vault.serial||"SEP-"+vault.id,loc="Pabellón "+vault.pabellon+" · Galería "+vault.galeria+" · Fila "+vault.fila;
- const isNN=p=>p?.es_nn===true||/^N\.?\s*N\.?$/i.test(String(p?.nombre_completo||"").trim());
 function head(t){pdf.setFillColor(15,23,42);pdf.rect(0,0,W,27,"F");pdf.setTextColor(255,255,255);pdf.setFont("helvetica","bold");pdf.setFontSize(14);pdf.text(t,M,12);pdf.setFont("helvetica","normal");pdf.setFontSize(9);pdf.text(serial,M,20);}
  function para(t,x,y,size){pdf.setFontSize(size||9);const lines=pdf.splitTextToSize(String(t||""),C);pdf.text(lines,x,y);return y+lines.length*((size||9)*.45)+3;}
  function image(im,y,h){if(!im)return;const ratio=Math.min(C/im.width,h/im.height),w=im.width*ratio,hh=im.height*ratio;pdf.addImage(im.data,"JPEG",(W-w)/2,y,w,hh);}
@@ -126,6 +126,7 @@ function progress(done,total,status,msg){const pct=total?Math.round(done/total*1
 async function generate(){
  if(busy)return;if(!window.jspdf?.jsPDF){alert("La librería PDF no está disponible. Actualiza la página e inténtalo de nuevo.");return;}if(!window.JSZip){alert("No fue posible cargar el generador ZIP. Comprueba tu conexión.");return;}
  busy=true;$("#lbpGenerate").disabled=true;$("#lbpCancel").disabled=true;$("#lbpClose").disabled=true;resetProgress();
+ let currentVaultLabel="";let currentStage="consulta de bóvedas";
  try{
   progress(0,1,"Consultando bóvedas","Verificando los filtros seleccionados...");
   const data=await fetchRecords(),vaults=(data.sepulturas||[]).slice().sort((a,b)=>cmp(a.pabellon,b.pabellon)||cmp(a.galeria,b.galeria)||cmp(a.fila,b.fila)||String(a.serial||"").localeCompare(String(b.serial||""),"es",{numeric:true})||cmp(a.id,b.id));
@@ -134,17 +135,21 @@ async function generate(){
   (data.fotografias||[]).forEach(p=>{const k=String(p.sepultura_id);if(!photoMap.has(k))photoMap.set(k,[]);photoMap.get(k).push(p);});
   const zip=new JSZip(),root=zip,warnings=[];let done=0;
   for(const v of vaults){
+   currentVaultLabel=v.serial||("Bóveda "+v.id);currentStage="procesar registros y fotografías";
    const people=peopleMap.get(String(v.id))||[],photos=photoMap.get(String(v.id))||[];
    const lp=photos.find(p=>String(p.tipo_fotografia).toLowerCase()==="lapida")||photos[0],gp=photos.find(p=>["boveda","general"].includes(String(p.tipo_fotografia).toLowerCase()));
    let li=null,gi=null;progress(done,vaults.length,"Generando PDF "+(done+1)+" de "+vaults.length,(v.serial||"Bóveda "+v.id)+" · Galería "+v.galeria+" · Fila "+v.fila);
    if(lp)try{li=await getPhoto(lp.id);}catch(e){warnings.push((v.serial||v.id)+": foto de lápida no disponible: "+e.message);}
    if(gp)try{gi=await getPhoto(gp.id);}catch(e){warnings.push((v.serial||v.id)+": foto general no disponible: "+e.message);}
+   currentStage="generar PDF";
    const pdf=makePdf(v,people,li,gi),blob=pdf.output("blob");
+   currentStage="agregar PDF al ZIP";
    const folder=root.folder("PABELLON "+safe(v.pabellon)).folder("GALERIA "+safe(v.galeria)).folder("FILA "+safe(v.fila)).folder("PDFS INDIVIDUALES POR BOVEDA");
    const firstNN=people.find(p=>isNN(p)&&String(p.identificador_complementario||"").trim());
     const protocolSuffix=firstNN?"_"+safe(firstNN.identificador_complementario):"";
     folder.file(safe(v.serial||("BOVEDA_"+v.id))+protocolSuffix+".pdf",blob);done++;progress(done,vaults.length,"PDF "+done+" de "+vaults.length+" listo",(v.serial||"Bóveda "+v.id)+" agregado al ZIP.");
   }
+  currentVaultLabel="";currentStage="comprimir ZIP";
   if(warnings.length)root.file("OBSERVACIONES_DE_DESCARGA.txt","LAPIS - Observaciones de descarga\n\nAlgunas fotografías no pudieron recuperarse:\n"+warnings.join("\n"));
   progress(vaults.length,vaults.length,"Comprimiendo archivos","Creando el ZIP organizado por pabellón, galería y fila...");
   const blob=await zip.generateAsync({type:"blob",compression:"DEFLATE",compressionOptions:{level:5}},m=>progress(vaults.length,vaults.length,"Comprimiendo archivos","Compresión: "+Math.round(m.percent)+"%"));
@@ -152,7 +157,7 @@ async function generate(){
   a.href=url;a.download="LAPIS_"+safe(cem?.nombre||"CEMENTERIO")+"_"+(scope==="pavilion"?"PABELLON_"+p:scope==="gallery"?"PABELLON_"+p+"_GALERIA_"+g:"PABELLON_"+p+"_GALERIA_"+g+"_FILA_"+r)+".zip";
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
   progress(vaults.length,vaults.length,"Descarga preparada",vaults.length+" PDF(s) incluidos."+ (warnings.length?" "+warnings.length+" aviso(s) de fotografías; revisa OBSERVACIONES_DE_DESCARGA.txt.":""));
- }catch(e){progress(0,1,"No se pudo completar la descarga",e.message||"Error inesperado.");}
+ }catch(e){const detail=(e.message||"Error inesperado.")+(currentVaultLabel?" · Bóveda: "+currentVaultLabel:"")+" · Etapa: "+currentStage;console.error("[LAPIS descarga masiva]",{error:e,vault:currentVaultLabel,stage:currentStage});progress(0,1,"No se pudo completar la descarga",detail);}
  finally{busy=false;$("#lbpGenerate").disabled=false;$("#lbpCancel").disabled=false;$("#lbpClose").disabled=false;updateSummary();}
 }
 window.LAPISBulkPdf={open:open,close:close};
