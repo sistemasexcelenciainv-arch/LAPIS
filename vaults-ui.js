@@ -1056,11 +1056,11 @@ ${(() => {
 
     function sanitizePdfFilename(value) {
         return String(value ?? "")
-            .replace(/[\\u0000-\\u001f<>:"/\\\\|?*]/g, "-")
-            .replace(/\\s+/g, " ")
+            .replace(/[\u0000-\u001f<>:"/\\|?*]/g, "-")
+            .replace(/\s+/g, " ")
             .replace(/[. ]+$/g, "")
-            .replace(/^\\s+|\\s+$/g, "")
-            .replace(/\\.pdf$/i, "")
+            .replace(/^\s+|\s+$/g, "")
+            .replace(/\.pdf$/i, "")
             .slice(0, 120)
             .trim();
     }
@@ -1163,7 +1163,7 @@ ${(() => {
             const serial = vault.serial || "SEP-" + vault.id;
             const isNNPerson = person =>
                 person?.es_nn === true ||
-                /^N\\.?\\s*N\\.?$/i.test(String(person?.nombre_completo || "").trim());
+                /^N\.?\s*N\.?$/i.test(String(person?.nombre_completo || "").trim());
 
             const firstNNWithProtocol = people.find(person =>
                 isNNPerson(person) &&
