@@ -51,8 +51,8 @@ module.exports = async function handler(req, res) {
     res.setHeader("Cache-Control", "no-store, max-age=0");
     res.setHeader("Content-Type", "application/json; charset=utf-8");
 
-    if (req.method !== "GET") {
-        res.setHeader("Allow", "GET");
+    if (!["GET", "POST", "PATCH"].includes(req.method)) {
+        res.setHeader("Allow", "GET, POST, PATCH");
         return res.status(405).json({ error: "Método no permitido." });
     }
 
@@ -90,6 +90,46 @@ module.exports = async function handler(req, res) {
             });
         }
 
+        if (String(req.query.mode || req.body?.mode || "") === "coincidencias") {
+            if (req.method === "GET") {
+                const [lotsResult, rowsResult] = await Promise.all([
+                    db.from("lapis_conciliacion_lotes").select("id,nombre_archivo,empleado,importado_por,total_registros,creado_en").order("creado_en", { ascending: false }),
+                    db.from("lapis_conciliacion_registros").select("*").order("creado_en", { ascending: false }).range(0, 1999)
+                ]);
+                if (lotsResult.error) throw lotsResult.error;
+                if (rowsResult.error) throw rowsResult.error;
+                const rows = rowsResult.data || [];
+                const resumen = { total: rows.length, pendiente: 0, confirmada: 0, parcial: 0, discrepancia: 0 };
+                rows.forEach(row => { resumen[row.estado] = (resumen[row.estado] || 0) + 1; });
+                return res.status(200).json({ authenticated: true, lotes: lotsResult.data || [], registros: rows, resumen });
+            }
+            if (req.method === "POST") {
+                const body = req.body || {};
+                const empleado = String(body.empleado || "").trim().slice(0, 100);
+                const nombre_archivo = String(body.nombre_archivo || "").trim().slice(0, 255);
+                const huella_archivo = String(body.huella_archivo || "").trim();
+                const registros = Array.isArray(body.registros) ? body.registros : [];
+                if (!empleado || !nombre_archivo || !huella_archivo || !registros.length || registros.length > 2000) return res.status(400).json({ error: "Importación inválida: se requieren empleado, archivo y hasta 2.000 registros." });
+                const { data: existing, error: dupError } = await db.from("lapis_conciliacion_lotes").select("id").eq("huella_archivo", huella_archivo).maybeSingle();
+                if (dupError) throw dupError;
+                if (existing) return res.status(409).json({ error: "Este archivo ya fue importado." });
+                const { data: lot, error: lotError } = await db.from("lapis_conciliacion_lotes").insert({ nombre_archivo, empleado, importado_por: funcionario.username, total_registros: registros.length, huella_archivo }).select("id").single();
+                if (lotError) throw lotError;
+                const clean = registros.map(r => ({ lote_id: lot.id, empleado, fila_origen: Number(r.fila_origen) || null, celdas_marcadas: String(r.celdas_marcadas || "").slice(0,1000), colores_detectados: String(r.colores_detectados || "").slice(0,500), licencia: String(r.licencia || "").slice(0,150), protocolo: String(r.protocolo || "").slice(0,150), nombre_externo: String(r.nombre || r.nombre_externo || "").slice(0,300), cementerio_externo: String(r.cementerio || r.cementerio_externo || "").slice(0,200), sector_externo: String(r.sector || r.sector_externo || "").slice(0,150), pabellon_externo: String(r.pabellon || r.pabellon_externo || "").slice(0,100), galeria_externa: String(r.galeria || r.galeria_externa || "").slice(0,100), lugar_inh: String(r.lugar_inh || "").slice(0,150), lugar_no: String(r.lugar_no || "").slice(0,150), datos_origen: r.datos_origen && typeof r.datos_origen === "object" ? r.datos_origen : {} }));
+                for (let i = 0; i < clean.length; i += 200) {
+                    const result = await db.from("lapis_conciliacion_registros").insert(clean.slice(i, i + 200));
+                    if (result.error) { await db.from("lapis_conciliacion_lotes").delete().eq("id", lot.id); throw result.error; }
+                }
+                return res.status(201).json({ success: true, lote_id: lot.id, importados: clean.length });
+            }
+            if (req.method === "PATCH") {
+                const body = req.body || {};
+                if (!body.id || !["pendiente","confirmada","parcial","discrepancia"].includes(body.estado)) return res.status(400).json({ error: "Estado o registro no válido." });
+                const result = await db.from("lapis_conciliacion_registros").update({ estado: body.estado, observacion: String(body.observacion || "").slice(0,2000), actualizado_en: new Date().toISOString() }).eq("id", body.id).select("id,estado,observacion").single();
+                if (result.error) throw result.error;
+                return res.status(200).json({ success: true, registro: result.data });
+            }
+        }
         // Datos de estudios e informes, integrados en esta función existente
         // para no añadir una nueva Serverless Function al proyecto.
         if (String(req.query.mode || "") === "reports") {
