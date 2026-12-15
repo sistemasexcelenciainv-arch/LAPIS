@@ -35,7 +35,10 @@ async function load(){
  rows=data.registros||[];lots=data.lotes||[];render();
 }
 async function loadInventory(){
- try{const res=await fetch("/api/vaults",{credentials:"same-origin",cache:"no-store"});const data=await res.json();if(res.ok)inventory=data;}catch(e){console.warn("[LAPIS Coincidencias] Inventario no disponible",e);}
+ const res=await fetch("/api/vaults",{credentials:"same-origin",cache:"no-store"});
+ const data=await res.json();
+ if(!res.ok) throw new Error(data.error || "No fue posible consultar el inventario oficial de LAPIS.");
+ inventory=data;
 }
 function render(){
  const search=root.querySelector("#lcSearch").value.trim().toLowerCase(), status=root.querySelector("#lcStatus").value, employee=root.querySelector("#lcEmployee").value;
@@ -98,6 +101,6 @@ async function importWorkbook(){
  }catch(e){msg.textContent=e.message;}
  finally{btn.disabled=false;}
 }
-window.LAPISCoincidencias={open:async()=>{mount();root.style.display="block";document.body.classList.remove("overflow-hidden");try{await loadInventory();await load();}catch(e){root.querySelector("#lcTableBody").innerHTML='<tr><td colspan="4" class="lc-empty">'+esc(e.message)+'</td></tr>';}}};
+window.LAPISCoincidencias={open:async()=>{mount();root.style.display="block";document.body.classList.remove("overflow-hidden");let inventoryMessage="";try{await loadInventory();}catch(e){inventoryMessage=e.message;console.error("[LAPIS Coincidencias] Inventario:",e);}try{await load();}catch(e){const message=e.message || "No fue posible cargar Coincidencias.";root.querySelector("#lcTableBody").innerHTML='<tr><td colspan="4" class="lc-empty">'+esc(message)+'</td></tr>';root.querySelector("#lcLots").textContent=inventoryMessage ? "Inventario: "+inventoryMessage : "El inventario oficial no está disponible.";}}};
 document.addEventListener("lapis:logout",()=>{if(root)root.style.display="none";});
 })();
