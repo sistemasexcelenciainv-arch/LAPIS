@@ -1,0 +1,103 @@
+(() => {
+"use strict";
+const esc = v => String(v ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm = v => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+let root=null, rows=[], lots=[], inventory=null, selected=null, user=null;
+const styles = `
+#lapisCoincidencias{position:fixed;inset:0;z-index:950000;overflow:auto;background:#f3f6fa;color:#172033;font:14px Inter,Arial,sans-serif}
+#lapisCoincidencias *{box-sizing:border-box}.lc-wrap{max-width:1450px;margin:auto;padding:24px}
+.lc-head{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:20px}.lc-head h2{margin:0;font-size:25px;font-weight:850}.lc-muted{color:#64748b;font-size:12px}
+.lc-btn{border:0;border-radius:10px;padding:10px 14px;background:#1d4ed8;color:white;font-weight:750;cursor:pointer}.lc-btn.alt{background:#fff;color:#334155;border:1px solid #dbe3ed}.lc-cards{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:18px 0}
+.lc-card,.lc-panel{background:white;border:1px solid #e1e8f0;border-radius:15px;padding:16px}.lc-card strong{display:block;font-size:25px}.lc-card span{font-size:11px;color:#64748b}
+.lc-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(330px,.75fr);gap:15px}.lc-filters{display:grid;grid-template-columns:1fr 180px 170px;gap:9px;margin-bottom:12px}
+.lc-input,.lc-select,.lc-textarea{width:100%;padding:10px 12px;border:1px solid #dbe3ed;border-radius:9px;background:white;color:#172033;font:inherit}
+.lc-tablewrap{overflow:auto}.lc-table{width:100%;border-collapse:collapse;font-size:12px}.lc-table th,.lc-table td{padding:11px 9px;border-bottom:1px solid #edf1f5;text-align:left;vertical-align:top}.lc-table th{color:#64748b;font-size:10px;text-transform:uppercase;letter-spacing:.04em;background:#f8fafc}
+.lc-row{cursor:pointer}.lc-row:hover{background:#f5f9fc}.lc-row.active{background:#eaf4fb}.lc-badge{display:inline-block;padding:4px 8px;border-radius:30px;font-size:10px;font-weight:800;background:#eef2f7;color:#475569}.lc-confirmada{background:#dcfce7;color:#166534}.lc-parcial{background:#fef3c7;color:#92400e}.lc-discrepancia{background:#fee2e2;color:#991b1b}
+.lc-detail h3{margin:0 0 12px;font-size:17px}.lc-compare{display:grid;grid-template-columns:1fr 1fr;gap:9px}.lc-source{padding:12px;border:1px solid #e3eaf1;border-radius:11px;background:#f9fbfd;min-width:0}.lc-source b{display:block;margin-bottom:8px;font-size:11px;color:#31556b}.lc-kv{margin:7px 0;font-size:12px;overflow-wrap:anywhere}.lc-kv span{display:block;color:#7b8794;font-size:10px}
+.lc-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.lc-import{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.lc-help{padding:12px;border-radius:10px;background:#eff6ff;color:#1e40af;font-size:11px;line-height:1.5;margin:12px 0}.lc-empty{padding:35px;text-align:center;color:#64748b}.lc-textarea{min-height:75px;resize:vertical}
+@media(max-width:900px){.lc-grid{grid-template-columns:1fr}.lc-cards{grid-template-columns:repeat(3,1fr)}}@media(max-width:600px){.lc-wrap{padding:14px}.lc-head{align-items:flex-start;flex-direction:column}.lc-cards{grid-template-columns:repeat(2,1fr)}.lc-filters{grid-template-columns:1fr}.lc-compare{grid-template-columns:1fr}}
+`;
+function badge(status){const names={pendiente:"Pendiente",confirmada:"Confirmada",parcial:"Parcial",discrepancia:"Discrepancia"};return '<span class="lc-badge lc-'+esc(status)+'">'+(names[status]||"Pendiente")+"</span>"}
+function locationText(r){return [r.cementerio_externo,r.sector_externo,r.pabellon_externo,r.galeria_externa,r.lugar_inh,r.lugar_no].filter(Boolean).join(" · ")||"Sin ubicación en Excel"}
+function matchInventory(r){
+ if(!inventory?.sepulturas)return [];
+ const candidates=inventory.sepulturas.filter(v=>{
+  const sameP= r.pabellon_externo && String(v.pabellon??"")===String(r.pabellon_externo);
+  const sameG= r.galeria_externa && String(v.galeria??"")===String(r.galeria_externa);
+  const sameF= r.lugar_no && String(v.fila??"")===String(r.lugar_no);
+  return sameP && (!r.galeria_externa||sameG) && (!r.lugar_no||sameF);
+ });
+ return candidates.slice(0,5).map(v=>({...v,people:(inventory.fallecidos||[]).filter(p=>String(p.sepultura_id)===String(v.id))}));
+}
+async function load(){
+ const res=await fetch("/api/vaults?mode=coincidencias",{credentials:"same-origin",cache:"no-store"});
+ const data=await res.json();if(!res.ok)throw new Error(data.error||"No se pudieron cargar las coincidencias.");
+ rows=data.registros||[];lots=data.lotes||[];render();
+}
+async function loadInventory(){
+ try{const res=await fetch("/api/vaults",{credentials:"same-origin",cache:"no-store"});const data=await res.json();if(res.ok)inventory=data;}catch(e){console.warn("[LAPIS Coincidencias] Inventario no disponible",e);}
+}
+function render(){
+ const search=root.querySelector("#lcSearch").value.trim().toLowerCase(), status=root.querySelector("#lcStatus").value, employee=root.querySelector("#lcEmployee").value;
+ const filtered=rows.filter(r=>(!status||r.estado===status)&&(!employee||r.empleado===employee)&&(!search||[r.nombre_externo,r.licencia,r.protocolo,locationText(r),r.empleado].join(" ").toLowerCase().includes(search)));
+ const counts={total:rows.length,pendiente:0,confirmada:0,parcial:0,discrepancia:0};rows.forEach(r=>counts[r.estado]=(counts[r.estado]||0)+1);
+ root.querySelector("#lcStats").innerHTML=[["Registros",counts.total],["Confirmadas",counts.confirmada],["Parciales",counts.parcial],["Discrepancias",counts.discrepancia],["Pendientes",counts.pendiente]].map(x=>'<article class="lc-card"><strong>'+x[1]+'</strong><span>'+x[0]+'</span></article>').join("");
+ root.querySelector("#lcEmployee").innerHTML='<option value="">Todos los empleados</option>'+[...new Set(rows.map(r=>r.empleado))].sort().map(e=>'<option '+(employee===e?'selected':'')+' value="'+esc(e)+'">'+esc(e)+'</option>').join("");
+ root.querySelector("#lcTableBody").innerHTML=filtered.length?filtered.map(r=>'<tr class="lc-row '+(selected===r.id?'active':'')+'" data-id="'+esc(r.id)+'"><td><b>'+esc(r.nombre_externo||"Sin nombre")+'</b><div class="lc-muted">'+esc(r.licencia||r.protocolo||"")+'</div></td><td>'+esc(locationText(r))+'</td><td>'+esc(r.empleado)+'</td><td>'+badge(r.estado)+'</td></tr>').join(""):'<tr><td colspan="4" class="lc-empty">No hay registros para estos filtros.</td></tr>';
+ root.querySelectorAll(".lc-row").forEach(el=>el.addEventListener("click",()=>{selected=el.dataset.id;render();renderDetail();}));
+ root.querySelector("#lcLots").textContent=lots.length+" importación(es) · "+filtered.length+" resultado(s)";
+ if(!selected||!rows.some(r=>r.id===selected))selected=filtered[0]?.id||null;
+ renderDetail();
+}
+function renderDetail(){
+ const panel=root.querySelector("#lcDetail"),r=rows.find(x=>x.id===selected);
+ if(!r){panel.innerHTML='<div class="lc-empty">Selecciona un registro para consultar sus datos.</div>';return;}
+ const candidates=matchInventory(r);
+ const candidate=candidates[0];
+ const personNames=candidate?.people?.map(p=>p.nombre_completo+(p.es_nn?" (N.N.)":"")).join(", ")||"Sin fallecidos en la bóveda candidata";
+ panel.innerHTML='<h3>Detalle de conciliación</h3><div class="lc-muted">Empleado: '+esc(r.empleado)+' · Fila original: '+esc(r.fila_origen||"—")+'</div><div class="lc-compare" style="margin-top:12px"><section class="lc-source"><b>DATOS DEL EXCEL</b>'+[['Fallecido',r.nombre_externo],['Ubicación',locationText(r)],['Licencia',r.licencia],['Protocolo',r.protocolo]].map(x=>'<div class="lc-kv"><span>'+x[0]+'</span>'+esc(x[1]||"—")+'</div>').join("")+'</section><section class="lc-source"><b>POSIBLE REGISTRO LAPIS</b>'+[['Bóveda',candidate?.serial],['Ubicación',[candidate?.pabellon,candidate?.galeria,candidate?.fila].filter(Boolean).join(" · ")],['Fallecidos',personNames]].map(x=>'<div class="lc-kv"><span>'+x[0]+'</span>'+esc(x[1]||"Sin correspondencia automática")+'</div>').join("")+'</section></div><div class="lc-help">La ubicación coincidente es solo un indicio. Confirma manualmente identidad, cantidad y evidencia de lápida antes de clasificar el caso.</div><label class="lc-muted" for="lcObservation">Observación del revisor</label><textarea id="lcObservation" class="lc-textarea">'+esc(r.observacion||"")+'</textarea><div class="lc-actions"><select id="lcNewStatus" class="lc-select" style="max-width:180px">'+[['pendiente','Pendiente'],['confirmada','Confirmada'],['parcial','Parcial'],['discrepancia','Discrepancia']].map(x=>'<option value="'+x[0]+'" '+(r.estado===x[0]?'selected':'')+'>'+x[1]+'</option>').join("")+'</select><button class="lc-btn" id="lcSaveStatus">Guardar revisión</button></div><p class="lc-muted">Origen: '+esc(r.lote_id)+' · '+esc(r.celdas_marcadas||"Marca de coincidencia")+'</p>';
+ panel.querySelector("#lcSaveStatus").addEventListener("click",async()=>{
+  const btn=panel.querySelector("#lcSaveStatus");btn.disabled=true;
+  try{const res=await fetch("/api/vaults?mode=coincidencias",{method:"PATCH",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"coincidencias",id:r.id,estado:panel.querySelector("#lcNewStatus").value,observacion:panel.querySelector("#lcObservation").value})});const data=await res.json();if(!res.ok)throw new Error(data.error||"No se pudo guardar.");await load();selected=r.id;}
+  catch(e){alert(e.message);}finally{btn.disabled=false;}
+ });
+}
+function mount(){
+ if(root)return root;
+ const style=document.createElement("style");style.textContent=styles;document.head.appendChild(style);
+ root=document.createElement("div");root.id="lapisCoincidencias";
+ root.innerHTML='<div class="lc-wrap"><header class="lc-head"><div><h2>Coincidencias</h2><p class="lc-muted">Conciliación documental entre archivos externos y registros de LAPIS.</p></div><div class="lc-actions"><button class="lc-btn alt" id="lcBack">← Panel principal</button><button class="lc-btn" id="lcImportToggle">Importar consolidado Excel</button></div></header><section id="lcImportPanel" class="lc-panel" hidden><b>Importar consolidado de los cinco empleados</b><p class="lc-muted">Selecciona el archivo Consolidado_Coincidencias_LAPIS_5_empleados.xlsx. Se leerá la hoja “Coincidencias marcadas”; no se modifican bóvedas ni fallecidos oficiales.</p><div class="lc-help">La importación conserva empleado, fila de origen, celdas marcadas y datos originales. Los colores se interpretan únicamente como marca positiva, sin categorías por tono.</div><div class="lc-import"><input id="lcFile" type="file" accept=".xlsx,.xls" class="lc-input" style="max-width:390px"><button class="lc-btn" id="lcDoImport">Importar registros</button></div><p id="lcImportMessage" class="lc-muted"></p></section><section id="lcStats" class="lc-cards"></section><div class="lc-grid"><section class="lc-panel"><div class="lc-filters"><input id="lcSearch" class="lc-input" placeholder="Buscar fallecido, licencia, protocolo o ubicación"><select id="lcEmployee" class="lc-select"><option value="">Todos los empleados</option></select><select id="lcStatus" class="lc-select"><option value="">Todos los estados</option><option value="confirmada">Confirmadas</option><option value="parcial">Parciales</option><option value="discrepancia">Discrepancias</option><option value="pendiente">Pendientes</option></select></div><div id="lcLots" class="lc-muted" style="margin-bottom:10px"></div><div class="lc-tablewrap"><table class="lc-table"><thead><tr><th>Fallecido / identificador</th><th>Ubicación Excel</th><th>Empleado</th><th>Estado</th></tr></thead><tbody id="lcTableBody"></tbody></table></div></section><aside class="lc-panel lc-detail" id="lcDetail"><div class="lc-empty">Selecciona un registro para consultar sus datos.</div></aside></div></div>';
+ document.body.appendChild(root);
+ root.querySelector("#lcBack").addEventListener("click",()=>{root.style.display="none";document.body.classList.add("overflow-hidden");const dash=document.getElementById("lapisDashboard");if(dash)dash.style.display="block";});
+ root.querySelector("#lcImportToggle").addEventListener("click",()=>{root.querySelector("#lcImportPanel").hidden=!root.querySelector("#lcImportPanel").hidden;});
+ root.querySelector("#lcSearch").addEventListener("input",()=>{selected=null;render();});
+ root.querySelector("#lcStatus").addEventListener("change",()=>{selected=null;render();});
+ root.querySelector("#lcEmployee").addEventListener("change",()=>{selected=null;render();});
+ root.querySelector("#lcDoImport").addEventListener("click",importWorkbook);
+ return root;
+}
+async function importWorkbook(){
+ const file=root.querySelector("#lcFile").files[0],msg=root.querySelector("#lcImportMessage"),btn=root.querySelector("#lcDoImport");
+ if(!file){msg.textContent="Selecciona el consolidado Excel.";return;}
+ if(!window.XLSX){msg.textContent="No se cargó el lector Excel. Recarga la página.";return;}
+ btn.disabled=true;msg.textContent="Leyendo y validando el consolidado...";
+ try{
+  const buf=await file.arrayBuffer(),wb=XLSX.read(buf,{type:"array",cellDates:true});
+  const sheet=wb.Sheets["Coincidencias marcadas"];if(!sheet)throw new Error('No existe la hoja "Coincidencias marcadas". Usa el consolidado generado para LAPIS.');
+  const data=XLSX.utils.sheet_to_json(sheet,{defval:"",raw:false});
+  if(!data.length)throw new Error("La hoja no contiene registros.");
+  const records=data.map(r=>({empleado:r.Empleado, fila_origen:r.Fila_origen, celdas_marcadas:r.Celdas_marcadas, colores_detectados:r.Colores_detectados, licencia:r.Licencia, protocolo:r.Protocolo, nombre:r.Nombre, cementerio:r.Cementerio, sector:r.Sector, pabellon:r.Pabellon, galeria:r.Galeria, lugar_inh:r.Lugar_inh, lugar_no:r.Lugar_no, datos_origen:r}));
+  const fingerprint=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());
+  const hash=[...new Uint8Array(fingerprint)].map(b=>b.toString(16).padStart(2,"0")).join("");
+  const employees=[...new Set(records.map(r=>String(r.empleado||"").trim()).filter(Boolean))];
+  if(employees.length!==5)throw new Error("Se esperaban los cinco empleados del consolidado; encontrados: "+employees.join(", "));
+  const response=await fetch("/api/vaults?mode=coincidencias",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"coincidencias",empleado:"Consolidado: "+employees.join(", "),nombre_archivo:file.name,huella_archivo:hash,registros})});
+  const result=await response.json();if(!response.ok)throw new Error(result.error||"Error importando.");
+  msg.textContent="Importación completada: "+result.importados+" registros. Lote "+result.lote_id;
+  await load();
+ }catch(e){msg.textContent=e.message;}
+ finally{btn.disabled=false;}
+}
+window.LAPISCoincidencias={open:async()=>{mount();root.style.display="block";document.body.classList.remove("overflow-hidden");try{await loadInventory();await load();}catch(e){root.querySelector("#lcTableBody").innerHTML='<tr><td colspan="4" class="lc-empty">'+esc(e.message)+'</td></tr>';}}};
+document.addEventListener("lapis:logout",()=>{if(root)root.style.display="none";});
+})();
