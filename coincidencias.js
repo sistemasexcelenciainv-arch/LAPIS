@@ -19,15 +19,23 @@ const styles = `
 `;
 function badge(status){const names={pendiente:"Pendiente",confirmada:"Confirmada",parcial:"Parcial",discrepancia:"Discrepancia"};return '<span class="lc-badge lc-'+esc(status)+'">'+(names[status]||"Pendiente")+"</span>"}
 function locationText(r){return [r.cementerio_externo,r.sector_externo,r.pabellon_externo,r.galeria_externa,r.lugar_inh,r.lugar_no].filter(Boolean).join(" · ")||"Sin ubicación en Excel"}
+function locationNumber(value){
+ const parts=String(value??"").match(/\d+/g);
+ return parts ? Number(parts[parts.length-1]) : null;
+}
 function matchInventory(r){
  if(!inventory?.sepulturas)return [];
+ const pavilion=locationNumber(r.pabellon_externo);
+ const gallery=locationNumber(r.galeria_externa);
+ const row=locationNumber(r.fila_externa);
+ if(pavilion===null)return [];
  const candidates=inventory.sepulturas.filter(v=>{
-  const sameP= r.pabellon_externo && String(v.pabellon??"")===String(r.pabellon_externo);
-  const sameG= r.galeria_externa && String(v.galeria??"")===String(r.galeria_externa);
-  const sameF= r.lugar_no && String(v.fila??"")===String(r.lugar_no);
-  return sameP && (!r.galeria_externa||sameG) && (!r.lugar_no||sameF);
+  const sameP=locationNumber(v.pabellon)===pavilion;
+  const sameG=gallery===null||locationNumber(v.galeria)===gallery;
+  const sameF=row===null||locationNumber(v.fila)===row;
+  return sameP && sameG && sameF;
  });
- return candidates.slice(0,5).map(v=>({...v,people:(inventory.fallecidos||[]).filter(p=>String(p.sepultura_id)===String(v.id))}));
+ return candidates.slice(0,10).map(v=>({...v,people:(inventory.fallecidos||[]).filter(p=>String(p.sepultura_id)===String(v.id))}));
 }
 async function load(){
  const res=await fetch("/api/vaults?mode=coincidencias",{credentials:"same-origin",cache:"no-store"});
@@ -58,7 +66,7 @@ function renderDetail(){
  const candidates=matchInventory(r);
  const candidate=candidates[0];
  const personNames=candidate?.people?.map(p=>p.nombre_completo+(p.es_nn?" (N.N.)":"")).join(", ")||"Sin fallecidos en la bóveda candidata";
- panel.innerHTML='<h3>Detalle de conciliación</h3><div class="lc-muted">Revisó: '+esc(r.empleado)+' · Personal en Excel: '+esc(r.personal||"—")+' · Archivo: '+esc(r.archivo_origen||"—")+' · Hoja: '+esc(r.hoja_origen||"—")+' · Fila: '+esc(r.fila_origen||"—")+'</div><div class="lc-compare" style="margin-top:12px"><section class="lc-source"><b>DATOS DEL EXCEL</b>'+[['Fallecido',r.nombre_externo],['Ubicación',locationText(r)],['Licencia',r.licencia],['Protocolo',r.protocolo]].map(x=>'<div class="lc-kv"><span>'+x[0]+'</span>'+esc(x[1]||"—")+'</div>').join("")+'</section><section class="lc-source"><b>POSIBLE REGISTRO LAPIS</b>'+[['Bóveda',candidate?.serial],['Ubicación',[candidate?.pabellon,candidate?.galeria,candidate?.fila].filter(Boolean).join(" · ")],['Fallecidos',personNames]].map(x=>'<div class="lc-kv"><span>'+x[0]+'</span>'+esc(x[1]||"Sin correspondencia automática")+'</div>').join("")+'</section></div><div class="lc-help">La ubicación coincidente es solo un indicio. Confirma manualmente identidad, cantidad y evidencia de lápida antes de clasificar el caso.</div><label class="lc-muted" for="lcObservation">Observación del revisor</label><textarea id="lcObservation" class="lc-textarea">'+esc(r.observacion||"")+'</textarea><div class="lc-actions"><select id="lcNewStatus" class="lc-select" style="max-width:180px">'+[['pendiente','Pendiente'],['confirmada','Confirmada'],['parcial','Parcial'],['discrepancia','Discrepancia']].map(x=>'<option value="'+x[0]+'" '+(r.estado===x[0]?'selected':'')+'>'+x[1]+'</option>').join("")+'</select><button class="lc-btn" id="lcSaveStatus">Guardar revisión</button></div><p class="lc-muted">Origen: '+esc(r.lote_id)+' · '+esc(r.celdas_marcadas||"Marca de coincidencia")+'</p>';
+ panel.innerHTML='<h3>Detalle de conciliación</h3><div class="lc-muted">Revisó: '+esc(r.empleado)+' · Personal en Excel: '+esc(r.personal||"—")+' · Archivo: '+esc(r.archivo_origen||"—")+' · Hoja: '+esc(r.hoja_origen||"—")+' · Fila: '+esc(r.fila_origen||"—")+'</div><div class="lc-compare" style="margin-top:12px"><section class="lc-source"><b>DATOS DEL EXCEL</b>'+[['Fallecido',r.nombre_externo],['Ubicación',locationText(r)],['Licencia',r.licencia],['Protocolo',r.protocolo]].map(x=>'<div class="lc-kv"><span>'+x[0]+'</span>'+esc(x[1]||"—")+'</div>').join("")+'</section><section class="lc-source"><b>POSIBLE REGISTRO LAPIS</b>'+[['Bóveda',candidate?.serial],['Ubicación',[candidate?.pabellon,candidate?.galeria,candidate?.fila].filter(Boolean).join(" · ")],['Fallecidos',personNames]].map(x=>'<div class="lc-kv"><span>'+x[0]+'</span>'+esc(x[1]||"Sin correspondencia automática")+'</div>').join("")+'</section></div><div class="lc-help">La ubicación coincidente es solo un indicio (pabellón, galería y fila). No confirma identidad ni cantidad de fallecidos. Verifica la lápida y los datos originales antes de clasificar el caso.</div><label class="lc-muted" for="lcObservation">Observación del revisor</label><textarea id="lcObservation" class="lc-textarea">'+esc(r.observacion||"")+'</textarea><div class="lc-actions"><select id="lcNewStatus" class="lc-select" style="max-width:180px">'+[['pendiente','Pendiente'],['confirmada','Confirmada'],['parcial','Parcial'],['discrepancia','Discrepancia']].map(x=>'<option value="'+x[0]+'" '+(r.estado===x[0]?'selected':'')+'>'+x[1]+'</option>').join("")+'</select><button class="lc-btn" id="lcSaveStatus">Guardar revisión</button></div><p class="lc-muted">Origen: '+esc(r.lote_id)+' · '+esc(r.celdas_marcadas||"Marca de coincidencia")+'</p>';
  panel.querySelector("#lcSaveStatus").addEventListener("click",async()=>{
   const btn=panel.querySelector("#lcSaveStatus");btn.disabled=true;
   try{const res=await fetch("/api/vaults?mode=coincidencias",{method:"PATCH",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"coincidencias",id:r.id,estado:panel.querySelector("#lcNewStatus").value,observacion:panel.querySelector("#lcObservation").value})});const data=await res.json();if(!res.ok)throw new Error(data.error||"No se pudo guardar.");await load();selected=r.id;}
