@@ -113,7 +113,7 @@ async function importWorkbook(){
   if(records.length!==800)throw new Error("El consolidado esperado contiene 800 filas marcadas; este archivo contiene "+records.length+". No se importó nada.");
   if(employees.length!==5)throw new Error("Se esperaban cinco empleados revisores; encontrados: "+employees.join(", "));
   if(records.some(r=>!r.empleado||!r.fila_origen||!r.celdas_marcadas))throw new Error("Hay filas sin empleado, fila o evidencia de celdas marcadas. No se importó nada.");
-  const response=await fetch("/api/vaults?mode=coincidencias",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"coincidencias",empleado:"Consolidado: "+employees.join(", "),nombre_archivo:file.name,huella_archivo:hash,registros})});
+  const response=await fetch("/api/vaults?mode=coincidencias",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"coincidencias",empleado:"Consolidado: "+employees.join(", "),nombre_archivo:file.name,huella_archivo:hash,registros:records})});
   const result=await response.json();if(!response.ok)throw new Error(result.error||"Error importando.");
   msg.textContent="Importación completada: "+result.importados+" registros. Lote "+result.lote_id;
   await load();
