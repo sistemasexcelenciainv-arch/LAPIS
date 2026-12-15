@@ -3545,9 +3545,9 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
     // Nombre personalizado para el PDF generado desde el escáner.
     function sanitizeScannerPdfFilename(value) {
         return String(value ?? "")
-            .replace(/[\\u0000-\\u001f<>:"/\\\\|?*]/g, "-")
-            .replace(/\\s+/g, " ")
-            .replace(/\\.pdf$/i, "")
+            .replace(/[\u0000-\u001f<>:"/\\|?*]/g, "-")
+            .replace(/\s+/g, " ")
+            .replace(/\.pdf$/i, "")
             .replace(/[. ]+$/g, "")
             .trim()
             .slice(0, 120)
