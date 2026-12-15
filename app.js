@@ -3542,6 +3542,128 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
  
 
+    // Nombre personalizado para el PDF generado desde el escáner.
+    function sanitizeScannerPdfFilename(value) {
+        return String(value ?? "")
+            .replace(/[\\u0000-\\u001f<>:"/\\\\|?*]/g, "-")
+            .replace(/\\s+/g, " ")
+            .replace(/\\.pdf$/i, "")
+            .replace(/[. ]+$/g, "")
+            .trim()
+            .slice(0, 120)
+            .trim();
+    }
+
+    function requestScannerPdfFilename(suggestedName) {
+        return new Promise(resolve => {
+            const overlay = document.createElement("div");
+            overlay.setAttribute("role", "presentation");
+            Object.assign(overlay.style, {
+                position: "fixed", inset: "0", zIndex: "999999",
+                display: "flex", alignItems: "center", justifyContent: "center",
+                padding: "18px", background: "rgba(15,23,42,.58)"
+            });
+
+            const form = document.createElement("form");
+            form.setAttribute("role", "dialog");
+            form.setAttribute("aria-modal", "true");
+            form.setAttribute("aria-labelledby", "lapisScannerFilenameTitle");
+            Object.assign(form.style, {
+                width: "min(460px,100%)", padding: "22px",
+                border: "1px solid #e2e8f0", borderRadius: "18px",
+                background: "#fff", color: "#172033",
+                boxShadow: "0 24px 70px rgba(15,23,42,.28)"
+            });
+
+            const title = document.createElement("h3");
+            title.id = "lapisScannerFilenameTitle";
+            title.textContent = "Nombre del archivo PDF";
+            Object.assign(title.style, { margin: "0 0 7px", fontSize: "18px", fontWeight: "700" });
+
+            const description = document.createElement("p");
+            description.textContent = "Escribe cómo quieres que se llame el PDF antes de descargarlo.";
+            Object.assign(description.style, { margin: "0 0 16px", color: "#64748b", fontSize: "13px" });
+
+            const label = document.createElement("label");
+            label.htmlFor = "lapisScannerPdfFilename";
+            label.textContent = "Nombre para guardar";
+            Object.assign(label.style, { display: "block", marginBottom: "7px", fontSize: "12px", fontWeight: "800" });
+
+            const input = document.createElement("input");
+            input.id = "lapisScannerPdfFilename";
+            input.type = "text";
+            input.maxLength = 120;
+            input.autocomplete = "off";
+            input.value = suggestedName;
+            input.placeholder = "Escribe el nombre del PDF";
+            Object.assign(input.style, {
+                boxSizing: "border-box", width: "100%", padding: "12px",
+                border: "1px solid #cbd5e1", borderRadius: "10px",
+                color: "#172033", background: "#fff", font: "inherit"
+            });
+
+            const hint = document.createElement("p");
+            hint.textContent = "La extensión .pdf se agregará automáticamente.";
+            Object.assign(hint.style, { margin: "7px 0 0", color: "#64748b", fontSize: "11px" });
+
+            const error = document.createElement("p");
+            error.textContent = "Escribe un nombre válido para el archivo.";
+            error.hidden = true;
+            Object.assign(error.style, { margin: "8px 0 0", color: "#b91c1c", fontSize: "12px", fontWeight: "700" });
+
+            const actions = document.createElement("div");
+            Object.assign(actions.style, { display: "flex", justifyContent: "flex-end", gap: "9px", marginTop: "19px" });
+
+            const cancel = document.createElement("button");
+            cancel.type = "button";
+            cancel.textContent = "Cancelar";
+            Object.assign(cancel.style, { border: "0", borderRadius: "9px", padding: "10px 14px", fontWeight: "700", cursor: "pointer", color: "#334155", background: "#f1f5f9" });
+
+            const submit = document.createElement("button");
+            submit.type = "submit";
+            submit.textContent = "Continuar y descargar";
+            Object.assign(submit.style, { border: "0", borderRadius: "9px", padding: "10px 14px", fontWeight: "700", cursor: "pointer", color: "#fff", background: "#1d4ed8" });
+
+            actions.append(cancel, submit);
+            form.append(title, description, label, input, hint, error, actions);
+            overlay.appendChild(form);
+            document.body.appendChild(overlay);
+
+            let finished = false;
+            const finish = value => {
+                if (finished) return;
+                finished = true;
+                document.removeEventListener("keydown", onKeyDown);
+                overlay.remove();
+                resolve(value);
+            };
+            const onKeyDown = event => {
+                if (event.key === "Escape") {
+                    event.preventDefault();
+                    finish(null);
+                }
+            };
+
+            form.addEventListener("submit", event => {
+                event.preventDefault();
+                const filename = sanitizeScannerPdfFilename(input.value);
+                if (!filename) {
+                    error.hidden = false;
+                    input.focus();
+                    return;
+                }
+                finish(filename);
+            });
+            cancel.addEventListener("click", () => finish(null));
+            overlay.addEventListener("click", event => {
+                if (event.target === overlay) finish(null);
+            });
+            document.addEventListener("keydown", onKeyDown);
+            input.focus();
+            input.select();
+        });
+    }
+
     // --- GENERACIÓN DE PDF INDIVIDUAL DE 2 HOJAS ---
 
     btnExportPdf.addEventListener('click', async () => {
@@ -3603,6 +3725,12 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
         const codigoActual = f.codigoOriginal || '#FILA/0 #P0 G0';
 
         const lapidaLabel = activeLapidaIndex >= 0 ? `Lápida #${activeLapidaIndex + 1}` : 'Ficha Individual';
+
+        const safeCode = codigoActual.replace(/[^a-zA-Z0-9_-]/g, '_');
+        const lapidaNumSuffix = activeLapidaIndex >= 0 ? `_lapida${activeLapidaIndex + 1}` : '';
+        const suggestedPdfName = `ficha_individual_${safeCode || 'registro'}${lapidaNumSuffix}`;
+        const chosenPdfName = await requestScannerPdfFilename(suggestedPdfName);
+        if (chosenPdfName === null) return;
 
  
 
@@ -3946,11 +4074,7 @@ fieldIdentificadorComplementario.addEventListener('input', () => {
 
  
 
-            const safeCode = codigoActual.replace(/[^a-zA-Z0-9_-]/g, '_');
-
-            const lapidaNumSuffix = activeLapidaIndex >= 0 ? `_lapida${activeLapidaIndex + 1}` : '';
-
-            doc.save(`ficha_individual_${safeCode || 'registro'}${lapidaNumSuffix}.pdf`);
+            doc.save(chosenPdfName + '.pdf');
 
             showToast(`PDF individual descargado (${lapidaLabel} + Bóveda).`, 'success');
 
