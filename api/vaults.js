@@ -332,11 +332,26 @@ module.exports = async function handler(req, res) {
         console.error("[LAPIS VAULTS]", {
             message: error.message,
             code: error.code,
-            details: error.details
+            details: error.details,
+            mode: String(req.query.mode || req.body?.mode || "")
         });
 
+        const requestMode = String(req.query.mode || req.body?.mode || "");
+        const missingCoincidenciasSchema =
+            requestMode === "coincidencias" &&
+            ["PGRST205", "42P01"].includes(String(error.code || ""));
+
+        if (missingCoincidenciasSchema) {
+            return res.status(503).json({
+                code: "COINCIDENCIAS_SCHEMA_REQUIRED",
+                error: "El módulo Coincidencias todavía no tiene sus tablas auxiliares en la base de datos. El inventario oficial no se ha modificado. Para habilitar importación e historial se requiere aplicar la migración SQL de Coincidencias."
+            });
+        }
+
         return res.status(500).json({
-            error: "No fue posible cargar el inventario."
+            error: requestMode === "coincidencias"
+                ? "No fue posible consultar el módulo Coincidencias. Revisa los registros de Vercel."
+                : "No fue posible cargar el inventario."
         });
     }
 };
