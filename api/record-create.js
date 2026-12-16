@@ -428,6 +428,9 @@ fallecidos.push({
     const codigoInventario =
         cleanText(body.codigo_inventario, 120) || null;
 
+    const numeroOficial =
+        cleanText(body.numero_oficial, 120) || null;
+
     const codigoOriginal =
         cleanText(body.codigo_original, 120) || null;
 
@@ -483,7 +486,7 @@ let insertedPhotoId = null;
         const { data: cementerio, error: cemeteryError } =
             await db
                 .from("cementerios")
-                .select("id, estado")
+                .select("id, nombre, estado")
                 .eq("id", cementerioId)
                 .maybeSingle();
 
@@ -493,6 +496,23 @@ let insertedPhotoId = null;
             return res.status(400).json({
                 success: false,
                 error: "El cementerio seleccionado no existe o está inactivo."
+            });
+        }
+
+        const cemeteryNameNormalized = String(cementerio.nombre || "")
+            .toLowerCase();
+        const isSerafin = cemeteryNameNormalized.includes("seraf");
+
+        if (isSerafin && !numeroOficial) {
+            return res.status(400).json({
+                success: false,
+                error: "El número oficial de bóveda es obligatorio para el Cementerio Distrital Serafín."
+            });
+        }
+        if (numeroOficial && numeroOficial.length > 120) {
+            return res.status(400).json({
+                success: false,
+                error: "El número oficial no debe superar 120 caracteres."
             });
         }
 
@@ -506,6 +526,7 @@ let insertedPhotoId = null;
             cementerio_id,
             codigo_original,
             codigo_inventario,
+            numero_oficial,
             pabellon,
             galeria,
             fila,
@@ -521,7 +542,8 @@ let insertedPhotoId = null;
                 .insert({
                     cementerio_id: cementerioId,
                     codigo_original: codigoOriginal,
-                    codigo_inventario: codigoInventario,
+                    codigo_inventario: isSerafin ? null : codigoInventario,
+                    numero_oficial: isSerafin ? numeroOficial : null,
                     pabellon,
                     galeria,
                     fila,
@@ -714,9 +736,15 @@ let insertedPhotoId = null;
             }
         }
 
-        return res.status(500).json({
+        const duplicateOfficial = error?.code === "23505";
+        const validationFailure = error?.code === "P0001";
+        return res.status(duplicateOfficial ? 409 : validationFailure ? 400 : 500).json({
             success: false,
-            error: "No fue posible completar el registro. Verifica los datos e inténtalo nuevamente.",
+            error: duplicateOfficial
+                ? "El número oficial ya está asignado a otra bóveda de este cementerio."
+                : validationFailure
+                    ? (error?.message || "El número oficial no es válido para este cementerio.")
+                    : "No fue posible completar el registro. Verifica los datos e inténtalo nuevamente.",
             detail: process.env.NODE_ENV === "development"
                 ? error.message
                 : undefined
