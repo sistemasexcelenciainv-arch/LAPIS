@@ -104,18 +104,22 @@ module.exports = async function handler(req, res) {
                 const cobertura={total:baseRows.length,marcadas:0,sinMarca:0,sinRevisar:0,pendientesValidacion:0,confirmadas:0,parciales:0,discrepancias:0,conVariantes:0,porEmpleado:{}};
                 const fuente=baseRows.map(row=>{
                     const d=row.datos_origen||{}, marked=row.marca_coincidencia===true;
+                    let audit={estado_revision:row.estado,revisado_por:null,revisado_en:row.actualizado_en,observacion:row.observacion||""};
+                    const marker="[[LAPIS_REVISION]] ";
+                    if(audit.observacion.startsWith(marker)){const cut=audit.observacion.indexOf("\\n");try{const meta=JSON.parse(audit.observacion.slice(marker.length,cut<0?undefined:cut));audit={...audit,...meta,observacion:cut<0?"":audit.observacion.slice(cut+1)};}catch(_){}}
                     if(marked){cobertura.marcadas++;const e=row.empleado||"Sin asignar";cobertura.porEmpleado[e]=(cobertura.porEmpleado[e]||0)+1;}else cobertura.sinMarca++;
                     if(row.estado==="confirmada")cobertura.confirmadas++;
                     else if(row.estado==="parcial")cobertura.parciales++;
                     else if(row.estado==="discrepancia")cobertura.discrepancias++;
+                    else if(audit.estado_revision==="revisada_sin_coincidencia"||audit.estado_revision==="sin_revisar")cobertura.sinRevisar++;
                     else if(marked)cobertura.pendientesValidacion++;else cobertura.sinRevisar++;
                     let variants={};try{variants=JSON.parse(d.variantes_fuente_json||"{}");}catch(_){}
                     const hasVariants=String(d.diferencias_entre_archivos).toLowerCase()==="true";
                     if(hasVariants)cobertura.conVariantes++;
                     return {id:row.id,base_lote_id:row.lote_id,fila_excel:row.fila_origen,fila_origen:row.fila_origen,
                         datos_origen:d,variantes_fuente:variants,marca_coincidencia:marked,empleado_coincidencia:marked?row.empleado:null,
-                        tiene_variantes:hasVariants,estado_revision:row.estado,revisado_por:null,revisado_en:row.actualizado_en,
-                        observacion:row.observacion,empleado:row.empleado};
+                        tiene_variantes:hasVariants,estado_revision:audit.estado_revision,revisado_por:audit.revisado_por,revisado_en:audit.revisado_en,
+                        observacion:audit.observacion,empleado:row.empleado};
                 });
                 const resumen={total:rows.length,pendiente:0,confirmada:0,parcial:0,discrepancia:0};
                 rows.forEach(r=>{resumen[r.estado]=(resumen[r.estado]||0)+1;});
