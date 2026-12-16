@@ -1,4 +1,3 @@
-
 const {
     S3Client,
     PutObjectCommand,
@@ -7,6 +6,14 @@ const {
 } = require("@aws-sdk/client-s3");
 
 let client;
+let boundBucket = null;
+
+// En Cloudflare Workers se puede enlazar el bucket R2 directamente.
+// Si el binding no está configurado, se conserva el acceso S3 existente
+// mediante credenciales, para facilitar el entorno local y la transición.
+function setR2Bucket(bucket) {
+    boundBucket = bucket || null;
+}
 
 function getConfig() {
     const accountId = process.env.R2_ACCOUNT_ID;
@@ -22,17 +29,11 @@ function getConfig() {
         throw new Error("Configuración incompleta de Cloudflare R2.");
     }
 
-    return {
-        bucket,
-        endpoint,
-        accessKeyId,
-        secretAccessKey
-    };
+    return { bucket, endpoint, accessKeyId, secretAccessKey };
 }
 
 function getClient() {
     if (client) return client;
-
     const cfg = getConfig();
 
     client = new S3Client({
@@ -48,8 +49,17 @@ function getClient() {
 }
 
 async function uploadPrivateObject({ key, body, contentType }) {
-    const cfg = getConfig();
+    if (boundBucket) {
+        await boundBucket.put(key, body, {
+            httpMetadata: {
+                contentType: contentType || "application/octet-stream",
+                cacheControl: "private, no-store"
+            }
+        });
+        return key;
+    }
 
+    const cfg = getConfig();
     await getClient().send(new PutObjectCommand({
         Bucket: cfg.bucket,
         Key: key,
@@ -66,8 +76,19 @@ async function downloadPrivateObject(key) {
         throw new Error("No se indicó la ruta de la fotografía.");
     }
 
-    const cfg = getConfig();
+    if (boundBucket) {
+        const result = await boundBucket.get(key);
+        if (!result) {
+            throw new Error("No se encontró la fotografía solicitada.");
+        }
 
+        return {
+            body: Buffer.from(await result.arrayBuffer()),
+            contentType: result.httpMetadata?.contentType || "application/octet-stream"
+        };
+    }
+
+    const cfg = getConfig();
     const result = await getClient().send(
         new GetObjectCommand({
             Bucket: cfg.bucket,
@@ -76,7 +97,6 @@ async function downloadPrivateObject(key) {
     );
 
     const chunks = [];
-
     for await (const chunk of result.Body) {
         chunks.push(Buffer.from(chunk));
     }
@@ -90,8 +110,12 @@ async function downloadPrivateObject(key) {
 async function deletePrivateObject(key) {
     if (!key) return;
 
-    const cfg = getConfig();
+    if (boundBucket) {
+        await boundBucket.delete(key);
+        return;
+    }
 
+    const cfg = getConfig();
     await getClient().send(new DeleteObjectCommand({
         Bucket: cfg.bucket,
         Key: key
@@ -99,6 +123,7 @@ async function deletePrivateObject(key) {
 }
 
 module.exports = {
+    setR2Bucket,
     uploadPrivateObject,
     downloadPrivateObject,
     deletePrivateObject
