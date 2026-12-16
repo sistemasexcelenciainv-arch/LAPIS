@@ -1,0 +1,12 @@
+# Dependencies
+node_modules/
+
+# Cloudflare local state and secrets
+.wrangler/
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+
+# Local build and debug files
+npm-debug.log*
+.DS_Store
