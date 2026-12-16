@@ -326,8 +326,8 @@ module.exports = async function handler(req, res) {
             if (cemeteryLookupError) throw cemeteryLookupError;
 
             const cemeteryNameNormalized = String(cemetery?.nombre || "")
-                .normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
-            const isSerafin = cemeteryNameNormalized.includes("serafin");
+                .toLowerCase();
+            const isSerafin = cemeteryNameNormalized.includes("seraf");
 
             if (isSerafin && !numeroOficial) {
                 return res.status(400).json({
