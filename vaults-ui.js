@@ -474,7 +474,7 @@
                     <div class="lv-field lv-search">
                         <label>BUSCAR EN TODOS LOS DATOS</label>
                         <input id="lvSearch"
-                            placeholder="Ej. serial, código, nombre, fecha, edad o dedicatoria">
+                            placeholder="Ej. número oficial, serial, código, nombre, fecha o ubicación">
                     </div>
                 </section>
 
@@ -759,6 +759,8 @@ if (selectedPersonType !== "all") {
                 // permitir búsquedas por cualquier dato visible o relacionado.
                 const searchableValues = [
                     "serial", v.serial,
+                    "numero oficial", v.numero_oficial,
+                    "numero de boveda", v.numero_oficial,
                     "codigo", v.codigo_original,
                     "codigo inventario", v.codigo_inventario,
                     "id boveda", v.id,
@@ -835,7 +837,7 @@ if (selectedPersonType !== "all") {
 
                             <div class="lv-card-top">
                                 <div class="lv-serial">
-                                    ${esc(v.serial)}
+                                    ${v.numero_oficial ? "N.º oficial " + esc(v.numero_oficial) : "Serial " + esc(v.serial)}
                                 </div>
                                 <span class="lv-status ${statusClass}">
                                     ${esc(v.estado)}
@@ -843,8 +845,7 @@ if (selectedPersonType !== "all") {
                             </div>
 
                             <div class="lv-code">
-                                Inventario:
-                                ${esc(v.codigo_inventario || "Sin código")}
+                                ${v.numero_oficial ? "Serial interno: " + esc(v.serial) : "Inventario: " + esc(v.codigo_inventario || "Sin código")}
                             </div>
 
                             <div class="lv-location">
@@ -2182,7 +2183,7 @@ if (nnEditSelect) {
         }
     }
 
-    async function open() {
+    async function open(initialCemeteryId = "") {
         createModal();
 
         // El panel principal queda oculto mientras el módulo de bóvedas
@@ -2217,7 +2218,7 @@ if (nnEditSelect) {
 
             data = result;
             currentUserRole = result.funcionario?.rol || "";
-            selectedCemetery = "";
+            selectedCemetery = initialCemeteryId ? String(initialCemeteryId) : "";
             selectedPavilion = "";
             selectedGallery = "";
             selectedRow = "";
