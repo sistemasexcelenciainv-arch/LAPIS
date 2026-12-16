@@ -2,7 +2,7 @@
 "use strict";
 const esc = v => String(v ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm = v => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
-let root=null, rows=[], lots=[], inventory=null, selected=null, user=null, sourceRows=[], coverage={}, cuts=[];
+let root=null, rows=[], lots=[], inventory=null, selected=null, user=null, sourceRows=[], coverage={}, cuts=[], activeView="team", viewRows=[];
 const styles = `
 #lapisCoincidencias{position:fixed;inset:0;z-index:950000;overflow:auto;background:#f3f6fa;color:#172033;font:14px Inter,Arial,sans-serif}
 #lapisCoincidencias *{box-sizing:border-box}.lc-wrap{max-width:1450px;margin:auto;padding:24px}
@@ -50,9 +50,10 @@ async function loadInventory(){
 }
 function sourceFor(r){return sourceRows.find(x=>Number(x.fila_excel)===Number(r.fila_origen));}
 function displayStatus(r){const src=sourceFor(r);return src?.estado_revision || r.estado || "pendiente";}
+function sourceRecord(src){const d=src.datos_origen||{};return {id:src.id,fila_origen:src.fila_excel,nombre_externo:d.nombre||"",licencia:d.licencia||"",protocolo:d.protocolo||"",cementerio_externo:d.cementerio||"",sector_externo:d.sector||"",pabellon_externo:d.pabellon||"",galeria_externa:d.galeria||"",lugar_inh:d.lugar_inh||"",lugar_no:d.lugar_no||"",fila_externa:d.fila||"",empleado:src.empleado_coincidencia||"Sin marca",personal:d.Personal||"",estado:src.estado_revision,observacion:src.observacion||"",source:src};}
 function render(){
  const search=root.querySelector("#lcSearch").value.trim().toLowerCase(), status=root.querySelector("#lcStatus").value, employee=root.querySelector("#lcEmployee").value;
- const filtered=rows.filter(r=>(!status||displayStatus(r)===status)&&(!employee||r.empleado===employee)&&(!search||[r.nombre_externo,r.licencia,r.protocolo,locationText(r),r.empleado].join(" ").toLowerCase().includes(search)));
+ viewRows=activeView==="coverage"?sourceRows.map(sourceRecord):rows;\n const filtered=viewRows.filter(r=>(!status||displayStatus(r)===status)&&(!employee||r.empleado===employee)&&(!search||[r.nombre_externo,r.licencia,r.protocolo,locationText(r),r.empleado].join(" ").toLowerCase().includes(search)));
  const counts={total:rows.length,pendiente:0,confirmada:0,parcial:0,discrepancia:0};rows.forEach(r=>counts[r.estado]=(counts[r.estado]||0)+1);
  root.querySelector("#lcStats").innerHTML=[["Base completa",coverage.total||0],["Con coincidencia",coverage.marcadas||0],["Sin revisión documentada",coverage.sinRevisar||0],["Confirmadas",coverage.confirmadas||0],["Discrepancias",coverage.discrepancias||0]].map(x=>'<article class="lc-card"><strong>'+Number(x[1]).toLocaleString("es-CO")+'</strong><span>'+x[0]+'</span></article>').join("");
  const totalExcel=coverage.total||0, marcados=coverage.marcadas||0, sinMarca=coverage.sinMarca||0;
@@ -61,15 +62,15 @@ function render(){
  root.querySelector("#lcTeamView").innerHTML='<div class="lc-worknums"><div><strong>'+marcados.toLocaleString("es-CO")+'</strong><span>Coincidencias encontradas por el equipo</span></div><div><strong>'+totalExcel.toLocaleString("es-CO")+'</strong><span>Registros de la base original</span></div><div><strong>'+pct.toFixed(1).replace(".",",")+'%</strong><span>Proporción con marca</span></div></div><div class="lc-employees">'+employeeCounts.map(e=>'<div class="lc-employee"><span>'+esc(e.name)+'</span><b>'+e.count.toLocaleString("es-CO")+'</b><small>'+ (marcados?((e.count/marcados)*100).toFixed(1).replace(".",","):"0")+'% de los hallazgos</small></div>').join("")+'</div>';
  root.querySelector("#lcCoverageView").innerHTML='<div class="lc-workhead"><div><b>Control de cobertura documental</b><div class="lc-muted">La ausencia de color no demuestra que una fila no se haya consultado.</div></div><div class="lc-worktotal"><strong>'+marcados.toLocaleString("es-CO")+' / '+totalExcel.toLocaleString("es-CO")+'</strong><span>Con coincidencia marcada</span></div></div><div class="lc-progress"><span style="width:'+Math.min(100,pct)+'%"></span></div><div class="lc-worknums"><div><strong>'+ (coverage.sinRevisar||0).toLocaleString("es-CO")+'</strong><span>Sin revisión documentada</span></div><div><strong>'+ (coverage.revisadasSinCoincidencia||0).toLocaleString("es-CO")+'</strong><span>Revisadas sin coincidencia</span></div><div><strong>'+ (coverage.pendientesValidacion||0).toLocaleString("es-CO")+'</strong><span>Coincidencias por validar</span></div><div><strong>'+ (coverage.confirmadas||0).toLocaleString("es-CO")+'</strong><span>Confirmadas</span></div><div><strong>'+ (coverage.parciales||0).toLocaleString("es-CO")+'</strong><span>Parciales</span></div><div><strong>'+ (coverage.discrepancias||0).toLocaleString("es-CO")+'</strong><span>Discrepancias</span></div></div><p class="lc-muted">'+sinMarca.toLocaleString("es-CO")+' filas sin marca en los archivos iniciales · '+(coverage.conVariantes||0)+' filas con diferencias entre los cinco archivos fuente.</p><div class="lc-actions"><button class="lc-btn" id="lcSnapshot">Registrar corte semanal</button></div><div class="lc-muted" style="margin-top:12px"><b>Histórico de cortes</b></div><div class="lc-cuts">'+(cuts.length?cuts.map(c=>'<div class="lc-cut"><b>'+esc(c.etiqueta)+'</b><span>'+new Date(c.fecha_corte).toLocaleString("es-CO")+'</span><strong>'+Number(c.coincidencias_marcadas).toLocaleString("es-CO")+' coincidencias</strong><small>'+Number(c.total_excel).toLocaleString("es-CO")+' filas · '+esc(c.creado_por)+'</small></div>').join(""):'<p class="lc-muted">Todavía no hay cortes históricos. Registra el primero al cerrar la próxima reunión.</p>')+'</div>';
  const snapshotBtn=root.querySelector("#lcSnapshot"); if(snapshotBtn) snapshotBtn.addEventListener("click",createSnapshot);
- root.querySelector("#lcEmployee").innerHTML='<option value="">Todos los empleados</option>'+[...new Set(rows.map(r=>r.empleado))].sort().map(e=>'<option '+(employee===e?'selected':'')+' value="'+esc(e)+'">'+esc(e)+'</option>').join("");
+ root.querySelector("#lcEmployee").innerHTML='<option value="">Todos los empleados</option>'+[...new Set(viewRows.map(r=>r.empleado))].sort().map(e=>'<option '+(employee===e?'selected':'')+' value="'+esc(e)+'">'+esc(e)+'</option>').join("");
  root.querySelector("#lcTableBody").innerHTML=filtered.length?filtered.map(r=>'<tr class="lc-row '+(selected===r.id?'active':'')+'" data-id="'+esc(r.id)+'"><td><b>'+esc(r.nombre_externo||"Sin nombre")+'</b><div class="lc-muted">'+esc(r.licencia||r.protocolo||"")+'</div></td><td>'+esc(locationText(r))+'</td><td>'+esc(r.empleado)+'</td><td>'+badge(displayStatus(r))+'</td></tr>').join(""):'<tr><td colspan="4" class="lc-empty">No hay registros para estos filtros.</td></tr>';
  root.querySelectorAll(".lc-row").forEach(el=>el.addEventListener("click",()=>{selected=el.dataset.id;render();renderDetail();}));
  root.querySelector("#lcLots").textContent=lots.length+" importación(es) · "+filtered.length+" resultado(s)";
- if(!selected||!rows.some(r=>r.id===selected))selected=filtered[0]?.id||null;
+ if(!selected||!viewRows.some(r=>r.id===selected))selected=filtered[0]?.id||null;
  renderDetail();
 }
 function renderDetail(){
- const panel=root.querySelector("#lcDetail"),r=rows.find(x=>x.id===selected);
+ const panel=root.querySelector("#lcDetail"),r=viewRows.find(x=>x.id===selected);
  if(!r){panel.innerHTML='<div class="lc-empty">Selecciona un registro para consultar sus datos.</div>';return;}
  const candidates=matchInventory(r);
  const candidate=candidates[0];
@@ -91,8 +92,8 @@ function mount(){
  root.querySelector("#lcImportToggle").addEventListener("click",()=>{root.querySelector("#lcImportPanel").hidden=!root.querySelector("#lcImportPanel").hidden;});
  root.querySelector("#lcImportBaseToggle").addEventListener("click",()=>{root.querySelector("#lcBasePanel").hidden=!root.querySelector("#lcBasePanel").hidden;});
  root.querySelector("#lcDoBaseImport").addEventListener("click",importBaseWorkbook);
- root.querySelector("#lcTeamTab").addEventListener("click",()=>{root.querySelector("#lcTeamView").style.display="block";root.querySelector("#lcCoverageView").style.display="none";root.querySelector("#lcTeamTab").classList.remove("alt");root.querySelector("#lcCoverageTab").classList.add("alt");});
- root.querySelector("#lcCoverageTab").addEventListener("click",()=>{root.querySelector("#lcTeamView").style.display="none";root.querySelector("#lcCoverageView").style.display="block";root.querySelector("#lcCoverageTab").classList.remove("alt");root.querySelector("#lcTeamTab").classList.add("alt");});
+ root.querySelector("#lcTeamTab").addEventListener("click",()=>{activeView="team";root.querySelector("#lcTeamView").style.display="block";root.querySelector("#lcCoverageView").style.display="none";root.querySelector("#lcTeamTab").classList.remove("alt");root.querySelector("#lcCoverageTab").classList.add("alt");selected=null;render();});
+ root.querySelector("#lcCoverageTab").addEventListener("click",()=>{activeView="coverage";root.querySelector("#lcTeamView").style.display="none";root.querySelector("#lcCoverageView").style.display="block";root.querySelector("#lcCoverageTab").classList.remove("alt");root.querySelector("#lcTeamTab").classList.add("alt");selected=null;render();});
  root.querySelector("#lcSearch").addEventListener("input",()=>{selected=null;render();});
  root.querySelector("#lcStatus").addEventListener("change",()=>{selected=null;render();});
  root.querySelector("#lcEmployee").addEventListener("change",()=>{selected=null;render();});
