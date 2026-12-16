@@ -317,6 +317,12 @@ document.addEventListener('lapis:cemetery-selected', event => {
     lapisActualizarFormularioCementerio();
 });
 
+fieldNumeroOficial?.addEventListener('input', () => {
+    if (fieldNumeroOficial.value.trim()) {
+        fieldNumeroOficialWrap?.classList.remove('ring-2', 'ring-amber-400', 'rounded-xl');
+    }
+});
+
 function syncCodigoOriginalFromLocation() {
     const pabellon = document.getElementById('fieldPabellon')?.value.trim() || '0';
     const galeria = document.getElementById('fieldGaleria')?.value.trim() || '0';
@@ -1786,6 +1792,9 @@ const fieldIdentificadorComplementario =
         // El número oficial pertenece a la bóveda de esta foto y nunca se hereda.
         if (fieldNumeroOficial) fieldNumeroOficial.value = '';
         fieldNumeroOficialWrap?.classList.remove('ring-2', 'ring-amber-400', 'rounded-xl');
+        if (lapisEsSerafinSeleccionado()) {
+            fieldNumeroOficialWrap?.classList.add('ring-2', 'ring-amber-400', 'rounded-xl');
+        }
 
         fieldCodigoOriginal.value = f.codigoOriginal || '#FILA/0 #P0 G0';
         // La ubicación física es compartida por todas las fotos del lote.
