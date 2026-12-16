@@ -98,135 +98,89 @@ module.exports = async function handler(req, res) {
                 ]);
                 if (lotsResult.error) throw lotsResult.error;
                 if (rowsResult.error) throw rowsResult.error;
-                const lots = lotsResult.data || [], rows = rowsResult.data || [];
-                const baseLot = lots.find(l => l.empleado === "Base maestra de cinco archivos");
-                const baseRows = baseLot ? rows.filter(r => r.lote_id === baseLot.id) : [];
-                const resumen = { total: rows.length, pendiente: 0, confirmada: 0, parcial: 0, discrepancia: 0 };
-                rows.forEach(row => { resumen[row.estado] = (resumen[row.estado] || 0) + 1; });
-                const cobertura = { total: baseRows.length, marcadas: 0, sinMarca: 0, sinRevisar: 0, pendientesValidacion: 0, confirmadas: 0, parciales: 0, discrepancias: 0, conVariantes: 0, porEmpleado: {} };
-                const fuente = baseRows.map(row => {
-                    const data = row.datos_origen || {};
-                    const marked = row.marca_coincidencia === true;
-                    if (marked) { cobertura.marcadas++; const name=row.empleado || "Sin asignar"; cobertura.porEmpleado[name]=(cobertura.porEmpleado[name]||0)+1; }
-                    else cobertura.sinMarca++;
-                    if (row.estado === "confirmada") cobertura.confirmadas++;
-                    else if (row.estado === "parcial") cobertura.parciales++;
-                    else if (row.estado === "discrepancia") cobertura.discrepancias++;
-                    else if (row.estado === "pendiente") { if(marked)cobertura.pendientesValidacion++; else cobertura.sinRevisar++; }
-                    let variants={}; try { variants=JSON.parse(data.variantes_fuente_json || "{}"); } catch (_) {}
-                    return { id:row.id, base_lote_id:row.lote_id, fila_excel:row.fila_origen, datos_origen:data,
-                        variantes_fuente:variants, marca_coincidencia:marked, empleado_coincidencia:marked?row.empleado:null,
-                        tiene_variantes:String(data.diferencias_entre_archivos).toLowerCase()==="true",
-                        estado_revision:row.estado, revisado_por:null, revisado_en:row.actualizado_en,
-                        observacion:row.observacion, fila_origen:row.fila_origen, empleado:row.empleado };
+                const lots=lotsResult.data||[], rows=rowsResult.data||[];
+                const baseLot=lots.find(l=>l.empleado==="Base maestra de cinco archivos");
+                const baseRows=baseLot?rows.filter(r=>r.lote_id===baseLot.id):[];
+                const cobertura={total:baseRows.length,marcadas:0,sinMarca:0,sinRevisar:0,pendientesValidacion:0,confirmadas:0,parciales:0,discrepancias:0,conVariantes:0,porEmpleado:{}};
+                const fuente=baseRows.map(row=>{
+                    const d=row.datos_origen||{}, marked=row.marca_coincidencia===true;
+                    if(marked){cobertura.marcadas++;const e=row.empleado||"Sin asignar";cobertura.porEmpleado[e]=(cobertura.porEmpleado[e]||0)+1;}else cobertura.sinMarca++;
+                    if(row.estado==="confirmada")cobertura.confirmadas++;
+                    else if(row.estado==="parcial")cobertura.parciales++;
+                    else if(row.estado==="discrepancia")cobertura.discrepancias++;
+                    else if(marked)cobertura.pendientesValidacion++;else cobertura.sinRevisar++;
+                    let variants={};try{variants=JSON.parse(d.variantes_fuente_json||"{}");}catch(_){}
+                    const hasVariants=String(d.diferencias_entre_archivos).toLowerCase()==="true";
+                    if(hasVariants)cobertura.conVariantes++;
+                    return {id:row.id,base_lote_id:row.lote_id,fila_excel:row.fila_origen,fila_origen:row.fila_origen,
+                        datos_origen:d,variantes_fuente:variants,marca_coincidencia:marked,empleado_coincidencia:marked?row.empleado:null,
+                        tiene_variantes:hasVariants,estado_revision:row.estado,revisado_por:null,revisado_en:row.actualizado_en,
+                        observacion:row.observacion,empleado:row.empleado};
                 });
-                return res.status(200).json({ authenticated: true, lotes: lots, registros: rows, resumen, fuente, cobertura, cortes: [] });
+                const resumen={total:rows.length,pendiente:0,confirmada:0,parcial:0,discrepancia:0};
+                rows.forEach(r=>{resumen[r.estado]=(resumen[r.estado]||0)+1;});
+                return res.status(200).json({authenticated:true,lotes:lots,registros:rows,resumen,fuente,cobertura,cortes:[]});
             }
             if (req.method === "POST") {
-                const body = req.body || {};
-                if (body.action === "import_base") {
-                    const fingerprint=String(body.huella_archivo||"").trim(), filename=String(body.nombre_archivo||"").trim().slice(0,255);
-                    const total=Number(body.total_registros), start=Number(body.inicio||0), batch=Array.isArray(body.registros)?body.registros:[];
+                const body=req.body||{};
+                if(body.action==="import_base"){
+                    const fingerprint=String(body.huella_archivo||"").trim(),filename=String(body.nombre_archivo||"").trim().slice(0,255);
+                    const total=Number(body.total_registros),start=Number(body.inicio||0),batch=Array.isArray(body.registros)?body.registros:[];
                     if(!fingerprint||!filename||total!==3365||!batch.length||batch.length>200||start<0||start+batch.length>total)
                         return res.status(400).json({error:"Carga inválida. Se esperan 3.365 filas en lotes de hasta 200."});
                     let {data:lot,error:findError}=await db.from("lapis_conciliacion_lotes").select("id,total_registros").eq("huella_archivo",fingerprint).maybeSingle();
                     if(findError)throw findError;
-                    if(!lot){
-                        const created=await db.from("lapis_conciliacion_lotes").insert({nombre_archivo:filename,empleado:"Base maestra de cinco archivos",importado_por:funcionario.username,total_registros:total,huella_archivo:fingerprint}).select("id,total_registros").single();
-                        if(created.error)throw created.error; lot=created.data;
-                    }
-                    const clean=batch.map(r=>{
+                    if(!lot){const created=await db.from("lapis_conciliacion_lotes").insert({nombre_archivo:filename,empleado:"Base maestra de cinco archivos",importado_por:funcionario.username,total_registros:total,huella_archivo:fingerprint}).select("id,total_registros").single();if(created.error)throw created.error;lot=created.data;}
+                    const {data:existingRows,error:existingError}=await db.from("lapis_conciliacion_registros").select("fila_origen").eq("lote_id",lot.id).range(0,4999);
+                    if(existingError)throw existingError;
+                    const existing=new Set((existingRows||[]).map(r=>Number(r.fila_origen)));
+                    const clean=batch.filter(r=>!existing.has(Number(r.fila_excel))).map(r=>{
                         const d=r.datos_origen&&typeof r.datos_origen==="object"?r.datos_origen:{};
                         return {lote_id:lot.id,empleado:r.marca_coincidencia?String(r.empleado_coincidencia||"Sin asignar").slice(0,100):"Sin asignar",
-                            personal:String(d.Personal||"").slice(0,150),archivo_origen:filename,hoja_origen:"Base completa",
-                            fila_origen:Number(r.fila_excel),celdas_marcadas:String(r.celdas_marcadas||"").slice(0,3000),
-                            colores_detectados:String(r.colores_detectados||"").slice(0,1000),
+                            personal:String(d.Personal||"").slice(0,150),archivo_origen:filename,hoja_origen:"Base completa",fila_origen:Number(r.fila_excel),
+                            celdas_marcadas:String(r.celdas_marcadas||"").slice(0,3000),colores_detectados:String(r.colores_detectados||"").slice(0,1000),
                             numero_celdas_marcadas:Number(r.numero_celdas_marcadas)||0,marca_coincidencia:r.marca_coincidencia===true,
-                            fecha_inh:String(d.fecha_inh||"").slice(0,100),licencia:String(d.licencia||"").slice(0,150),
-                            protocolo:String(d.protocolo||"").slice(0,150),nombre_externo:String(d.nombre||"").slice(0,300),
-                            adulto_parvulo:String(d.adulto_parvulo||"").slice(0,100),cementerio_externo:String(d.cementerio||"").slice(0,100),
-                            sector_externo:String(d.sector||"").slice(0,100),pabellon_externo:String(d.pabellon||"").slice(0,100),
-                            galeria_externa:String(d.galeria||"").slice(0,100),lugar_inh:String(d.lugar_inh||"").slice(0,150),
-                            lugar_no:String(d.lugar_no||"").slice(0,100),fila_externa:String(d.fila||"").slice(0,100),
+                            fecha_inh:String(d.fecha_inh||"").slice(0,100),licencia:String(d.licencia||"").slice(0,150),protocolo:String(d.protocolo||"").slice(0,150),
+                            nombre_externo:String(d.nombre||"").slice(0,300),adulto_parvulo:String(d.adulto_parvulo||"").slice(0,100),
+                            cementerio_externo:String(d.cementerio||"").slice(0,100),sector_externo:String(d.sector||"").slice(0,100),
+                            pabellon_externo:String(d.pabellon||"").slice(0,100),galeria_externa:String(d.galeria||"").slice(0,100),
+                            lugar_inh:String(d.lugar_inh||"").slice(0,150),lugar_no:String(d.lugar_no||"").slice(0,100),fila_externa:String(d.fila||"").slice(0,100),
                             datos_origen:{...d,variantes_fuente_json:JSON.stringify(r.variantes_fuente||{}),diferencias_entre_archivos:r.tiene_variantes===true?"true":"false"},
-                            estado:r.marca_coincidencia===true?"pendiente":"pendiente",observacion:""};
+                            estado:"pendiente",observacion:""};
                     });
                     if(clean.some(r=>!Number.isInteger(r.fila_origen)||r.fila_origen<2||r.fila_origen>3366))return res.status(400).json({error:"Hay números de fila Excel inválidos."});
-                    const inserted=await db.from("lapis_conciliacion_registros").upsert(clean,{onConflict:"lote_id,fila_origen",ignoreDuplicates:true});
-                    if(inserted.error)throw inserted.error;
+                    for(let i=0;i<clean.length;i+=200){const ins=await db.from("lapis_conciliacion_registros").insert(clean.slice(i,i+200));if(ins.error)throw ins.error;}
                     const {count,error:countError}=await db.from("lapis_conciliacion_registros").select("id",{count:"exact",head:true}).eq("lote_id",lot.id);
                     if(countError)throw countError;
                     return res.status(200).json({success:true,lote_id:lot.id,recibidos:batch.length,almacenados:count||0,total});
                 }
-                if (body.action === "snapshot") {
-                    return res.status(409).json({ error: "El histórico semanal no está disponible con las tablas actuales. No se guardó ningún corte." });
-                }
-                const empleado = String(body.empleado || "").trim().slice(0, 100);
-                const nombre_archivo = String(body.nombre_archivo || "").trim().slice(0, 255);
-                const huella_archivo = String(body.huella_archivo || "").trim();
-                const registros = Array.isArray(body.registros) ? body.registros : [];
-                if (!empleado || !nombre_archivo || !huella_archivo || !registros.length || registros.length > 2000) return res.status(400).json({ error: "Importación inválida: se requieren empleado, archivo y hasta 2.000 registros." });
-                const { data: existing, error: dupError } = await db.from("lapis_conciliacion_lotes").select("id").eq("huella_archivo", huella_archivo).maybeSingle();
-                if (dupError) throw dupError;
-                if (existing) return res.status(409).json({ error: "Este archivo ya fue importado." });
-                const { data: lot, error: lotError } = await db.from("lapis_conciliacion_lotes").insert({ nombre_archivo, empleado, importado_por: funcionario.username, total_registros: registros.length, huella_archivo }).select("id").single();
-                if (lotError) throw lotError;
-                const clean = registros.map(r => ({
-                    lote_id: lot.id,
-                    empleado: String(r.empleado || empleado).trim().slice(0, 100),
-                    personal: String(r.personal || "").slice(0, 150),
-                    archivo_origen: String(r.archivo_origen || "").slice(0, 255),
-                    hoja_origen: String(r.hoja_origen || "").slice(0, 150),
-                    fila_origen: Number.isInteger(Number(r.fila_origen)) ? Number(r.fila_origen) : null,
-                    celdas_marcadas: String(r.celdas_marcadas || "").slice(0, 3000),
-                    colores_detectados: String(r.colores_detectados || "").slice(0, 1000),
-                    numero_celdas_marcadas: Number.isInteger(Number(r.numero_celdas_marcadas)) ? Number(r.numero_celdas_marcadas) : null,
-                    marca_coincidencia: true,
-                    fecha_inh: String(r.fecha_inh || "").slice(0, 100),
-                    licencia: String(r.licencia || "").slice(0, 150),
-                    protocolo: String(r.protocolo || "").slice(0, 150),
-                    nombre_externo: String(r.nombre || "").slice(0, 300),
-                    adulto_parvulo: String(r.adulto_parvulo || "").slice(0, 100),
-                    cementerio_externo: String(r.cementerio || "").slice(0, 100),
-                    sector_externo: String(r.sector || "").slice(0, 100),
-                    pabellon_externo: String(r.pabellon || "").slice(0, 100),
-                    galeria_externa: String(r.galeria || "").slice(0, 100),
-                    lugar_inh: String(r.lugar_inh || "").slice(0, 150),
-                    lugar_no: String(r.lugar_no || "").slice(0, 150),
-                    fila_externa: String(r.fila || "").slice(0, 100),
-                    datos_origen: r.datos_origen && typeof r.datos_origen === "object" ? r.datos_origen : {}
-                }));
-                for (let i = 0; i < clean.length; i += 200) {
-                    const result = await db.from("lapis_conciliacion_registros").insert(clean.slice(i, i + 200));
-                    if (result.error) { await db.from("lapis_conciliacion_lotes").delete().eq("id", lot.id); throw result.error; }
-                }
-                return res.status(201).json({ success: true, lote_id: lot.id, importados: clean.length });
+                if(body.action==="snapshot")return res.status(409).json({error:"El histórico semanal no está disponible con las tablas actuales. No se guardó ningún corte."});
+                const empleado=String(body.empleado||"").trim().slice(0,100),nombre_archivo=String(body.nombre_archivo||"").trim().slice(0,255),huella_archivo=String(body.huella_archivo||"").trim();
+                const registros=Array.isArray(body.registros)?body.registros:[];
+                if(!empleado||!nombre_archivo||!huella_archivo||!registros.length||registros.length>2000)return res.status(400).json({error:"Importación inválida: se requieren empleado, archivo y hasta 2.000 registros."});
+                const {data:existing,error:dupError}=await db.from("lapis_conciliacion_lotes").select("id").eq("huella_archivo",huella_archivo).maybeSingle();
+                if(dupError)throw dupError;if(existing)return res.status(409).json({error:"Este archivo ya fue importado."});
+                const {data:lot,error:lotError}=await db.from("lapis_conciliacion_lotes").insert({nombre_archivo,empleado,importado_por:funcionario.username,total_registros:registros.length,huella_archivo}).select("id").single();
+                if(lotError)throw lotError;
+                const clean=registros.map(r=>({lote_id:lot.id,empleado:String(r.empleado||empleado).trim().slice(0,100),personal:String(r.personal||"").slice(0,150),
+                    archivo_origen:String(r.archivo_origen||"").slice(0,255),hoja_origen:String(r.hoja_origen||"").slice(0,150),
+                    fila_origen:Number.isInteger(Number(r.fila_origen))?Number(r.fila_origen):null,celdas_marcadas:String(r.celdas_marcadas||"").slice(0,3000),
+                    colores_detectados:String(r.colores_detectados||"").slice(0,1000),numero_celdas_marcadas:Number.isInteger(Number(r.numero_celdas_marcadas))?Number(r.numero_celdas_marcadas):null,
+                    marca_coincidencia:true,fecha_inh:String(r.fecha_inh||"").slice(0,100),licencia:String(r.licencia||"").slice(0,150),protocolo:String(r.protocolo||"").slice(0,150),
+                    nombre_externo:String(r.nombre||"").slice(0,300),adulto_parvulo:String(r.adulto_parvulo||"").slice(0,100),cementerio_externo:String(r.cementerio||"").slice(0,100),
+                    sector_externo:String(r.sector||"").slice(0,100),pabellon_externo:String(r.pabellon||"").slice(0,100),galeria_externa:String(r.galeria||"").slice(0,100),
+                    lugar_inh:String(r.lugar_inh||"").slice(0,150),lugar_no:String(r.lugar_no||"").slice(0,100),fila_externa:String(r.fila||"").slice(0,100),
+                    datos_origen:r.datos_origen&&typeof r.datos_origen==="object"?r.datos_origen:{}}));
+                for(let i=0;i<clean.length;i+=200){const ins=await db.from("lapis_conciliacion_registros").insert(clean.slice(i,i+200));if(ins.error){await db.from("lapis_conciliacion_lotes").delete().eq("id",lot.id);throw ins.error;}}
+                return res.status(201).json({success:true,lote_id:lot.id,importados:clean.length});
             }
             if (req.method === "PATCH") {
-                const body = req.body || {};
-                if (body.fila_excel && ["sin_revisar","revisada_sin_coincidencia","pendiente_validacion","confirmada","parcial","discrepancia"].includes(body.estado_revision)) {
-                    const update = await db.from("lapis_conciliacion_fuente").update({
-                        estado_revision: body.estado_revision, observacion: String(body.observacion || "").slice(0,2000),
-                        revisado_por: funcionario.username, revisado_en: new Date().toISOString(), actualizado_en: new Date().toISOString()
-                    }).eq("fila_excel", Number(body.fila_excel)).select("id,fila_excel,estado_revision,revisado_por,revisado_en,observacion").single();
-                    if (update.error) throw update.error;
-                    const legacyState = body.estado_revision === "confirmada" ? "confirmada" : body.estado_revision === "parcial" ? "parcial" : body.estado_revision === "discrepancia" ? "discrepancia" : "pendiente";
-                    await db.from("lapis_conciliacion_registros").update({ estado: legacyState, observacion: String(body.observacion || "").slice(0,2000), actualizado_en: new Date().toISOString() }).eq("fila_origen", Number(body.fila_excel));
-                    return res.status(200).json({ success: true, registro: update.data });
-                }
-                if (!body.id || !["pendiente","confirmada","parcial","discrepancia"].includes(body.estado)) return res.status(400).json({ error: "Estado o registro no válido." });
-                const result = await db.from("lapis_conciliacion_registros").update({ estado: body.estado, observacion: String(body.observacion || "").slice(0,2000), actualizado_en: new Date().toISOString() }).eq("id", body.id).select("id,estado,observacion").single();
-                if (result.error) thr            if (req.method === "PATCH") {
                 const body=req.body||{};
-                if(!body.id||!["pendiente","confirmada","parcial","discrepancia"].includes(body.estado))
-                    return res.status(400).json({error:"Estado o registro no válido. La tabla actual admite pendiente, confirmada, parcial y discrepancia."});
-                const note=String(body.observacion||"").slice(0,2000);
-                const result=await db.from("lapis_conciliacion_registros").update({
-                    estado:body.estado,observacion:note,actualizado_en:new Date().toISOString()
-                }).eq("id",body.id).select("id,estado,observacion,actualizado_en").single();
+                if(!body.id||!["pendiente","confirmada","parcial","discrepancia"].includes(body.estado))return res.status(400).json({error:"Estado o registro no válido. La tabla actual admite pendiente, confirmada, parcial y discrepancia."});
+                const result=await db.from("lapis_conciliacion_registros").update({estado:body.estado,observacion:String(body.observacion||"").slice(0,2000),actualizado_en:new Date().toISOString()})
+                    .eq("id",body.id).select("id,estado,observacion,actualizado_en").single();
                 if(result.error)throw result.error;
                 return res.status(200).json({success:true,registro:result.data});
-            }
             }
         }
         // Datos de estudios e informes, integrados en esta función existente
