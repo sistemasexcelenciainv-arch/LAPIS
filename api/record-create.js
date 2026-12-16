@@ -500,8 +500,8 @@ let insertedPhotoId = null;
         }
 
         const cemeteryNameNormalized = String(cementerio.nombre || "")
-            .normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
-        const isSerafin = cemeteryNameNormalized.includes("serafin");
+            .toLowerCase();
+        const isSerafin = cemeteryNameNormalized.includes("seraf");
 
         if (isSerafin && !numeroOficial) {
             return res.status(400).json({
