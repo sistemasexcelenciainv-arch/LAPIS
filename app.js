@@ -292,6 +292,32 @@ function updateRecordSaveStatus(state) {
     }
 }
 
+function lapisNombreCementerioSeleccionado() {
+    const selector = document.getElementById('fieldCementerio');
+    return String(selector?.selectedOptions?.[0]?.textContent || '')
+        .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+}
+
+function lapisEsSerafinSeleccionado() {
+    return lapisNombreCementerioSeleccionado().includes('serafin');
+}
+
+function lapisActualizarFormularioCementerio() {
+    const isSerafin = lapisEsSerafinSeleccionado();
+    if (fieldSerialManualWrap) fieldSerialManualWrap.classList.toggle('hidden', isSerafin);
+    if (fieldNumeroOficialWrap) fieldNumeroOficialWrap.classList.toggle('hidden', !isSerafin);
+    if (fieldNumeroOficial) fieldNumeroOficial.required = isSerafin;
+    if (fieldCementerio) fieldCementerio.disabled = Boolean(fieldCementerio.value);
+}
+
+document.addEventListener('lapis:cemetery-selected', event => {
+    const selected = event.detail || {};
+    if (!fieldCementerio || !selected.id) return;
+    window.LAPISSelectedCemetery = { id: String(selected.id), name: String(selected.name || '') };
+    fieldCementerio.value = String(selected.id);
+    lapisActualizarFormularioCementerio();
+});
+
 function syncCodigoOriginalFromLocation() {
     const pabellon = document.getElementById('fieldPabellon')?.value.trim() || '0';
     const galeria = document.getElementById('fieldGaleria')?.value.trim() || '0';
@@ -330,6 +356,7 @@ function invalidateBatchSavesForSharedLocation() {
     if (!field) return;
     ['input', 'change'].forEach(eventName => {
         field.addEventListener(eventName, () => {
+            if (id === 'fieldCementerio') lapisActualizarFormularioCementerio();
             if (id !== 'fieldCementerio') syncCodigoOriginalFromLocation();
             // Cambiar la ubicación altera el destino de guardado de cada foto del lote.
             invalidateBatchSavesForSharedLocation();
@@ -382,6 +409,8 @@ if (btnSaveRecord) {
  
 
         const estado = fieldEstado.value;
+        const isSerafin = lapisEsSerafinSeleccionado();
+        const numeroOficial = fieldNumeroOficial?.value.trim() || '';
 
  
 
@@ -440,6 +469,13 @@ if (btnSaveRecord) {
         }
 
  
+
+        if (isSerafin && !numeroOficial) {
+            fieldNumeroOficialWrap?.classList.add('ring-2', 'ring-amber-400', 'rounded-xl');
+            fieldNumeroOficial?.focus();
+            showToast('Ingresa el número oficial asignado a esta bóveda de Serafín.', 'error');
+            return;
+        }
 
         if (!imagenLapidaOriginal) {
 
@@ -660,7 +696,7 @@ const fallecidos = peopleRecords
 
             showToast(
 
-                `Registro guardado. Serial: ${result.sepultura.serial}`,
+                isSerafin ? `Registro guardado. Número oficial: ${numeroOficial}` : `Registro guardado. Serial: ${result.sepultura.serial}`,
 
                 'success'
 
@@ -1128,8 +1164,12 @@ document.addEventListener('lapis:authenticated', () => {
     const bovedaImagePreview = document.getElementById('bovedaImagePreview');
 
     const fieldCodigoOriginal = document.getElementById('fieldCodigoOriginal');
+    const fieldCementerio = document.getElementById('fieldCementerio');
 
     const fieldSerialManual = document.getElementById('fieldSerialManual');
+    const fieldNumeroOficial = document.getElementById('fieldNumeroOficial');
+    const fieldSerialManualWrap = document.getElementById('fieldSerialManualWrap');
+    const fieldNumeroOficialWrap = document.getElementById('fieldNumeroOficialWrap');
 
     const fieldEstado = document.getElementById('fieldEstado');
 
@@ -1739,6 +1779,10 @@ const fieldIdentificadorComplementario =
 
         const f = item.ficha || createEmptyFichaState();
 
+        // El número oficial pertenece a la bóveda de esta foto y nunca se hereda.
+        if (fieldNumeroOficial) fieldNumeroOficial.value = '';
+        fieldNumeroOficialWrap?.classList.remove('ring-2', 'ring-amber-400', 'rounded-xl');
+
         fieldCodigoOriginal.value = f.codigoOriginal || '#FILA/0 #P0 G0';
         // La ubicación física es compartida por todas las fotos del lote.
         // Recalcular tras cargar la ficha evita restaurar el código predeterminado.
@@ -1843,6 +1887,7 @@ const fieldIdentificadorComplementario =
             syncCodigoOriginalFromLocation();
 
             fieldSerialManual.value = '';
+            if (fieldNumeroOficial) fieldNumeroOficial.value = '';
 
             fieldEstado.value = 'Legible';
 
@@ -5664,6 +5709,7 @@ Devuelve únicamente el objeto JSON solicitado, con la transcripción íntegra y
         fieldCodigoOriginal.value = '#FILA/0 #P0 G0';
         syncCodigoOriginalFromLocation();
         fieldSerialManual.value = '';
+        if (fieldNumeroOficial) fieldNumeroOficial.value = '';
         fieldEstado.value = 'Legible';
 
         peopleRecords = [{
