@@ -2,12 +2,20 @@
   "name": "lapis",
   "version": "1.0.0",
   "private": true,
-  "description": "Backend de LAPIS",
+  "description": "LAPIS - backend y aplicación con Cloudflare Workers",
   "engines": {
     "node": ">=20"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy:staging": "wrangler deploy",
+    "deploy": "wrangler deploy"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.0",
     "@aws-sdk/client-s3": "^3.850.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
   }
 }
