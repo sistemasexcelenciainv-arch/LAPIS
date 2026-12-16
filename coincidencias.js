@@ -48,11 +48,13 @@ async function loadInventory(){
  if(!res.ok) throw new Error(data.error || "No fue posible consultar el inventario oficial de LAPIS.");
  inventory=data;
 }
+function sourceFor(r){return sourceRows.find(x=>Number(x.fila_excel)===Number(r.fila_origen));}
+function displayStatus(r){const src=sourceFor(r);return src?.estado_revision || r.estado || "pendiente";}
 function render(){
  const search=root.querySelector("#lcSearch").value.trim().toLowerCase(), status=root.querySelector("#lcStatus").value, employee=root.querySelector("#lcEmployee").value;
- const filtered=rows.filter(r=>(!status||r.estado===status)&&(!employee||r.empleado===employee)&&(!search||[r.nombre_externo,r.licencia,r.protocolo,locationText(r),r.empleado].join(" ").toLowerCase().includes(search)));
+ const filtered=rows.filter(r=>(!status||displayStatus(r)===status)&&(!employee||r.empleado===employee)&&(!search||[r.nombre_externo,r.licencia,r.protocolo,locationText(r),r.empleado].join(" ").toLowerCase().includes(search)));
  const counts={total:rows.length,pendiente:0,confirmada:0,parcial:0,discrepancia:0};rows.forEach(r=>counts[r.estado]=(counts[r.estado]||0)+1);
- root.querySelector("#lcStats").innerHTML=[["Coincidencias importadas",counts.total],["Confirmadas",counts.confirmada],["Parciales",counts.parcial],["Discrepancias",counts.discrepancia],["Por validar en LAPIS",counts.pendiente]].map(x=>'<article class="lc-card"><strong>'+x[1]+'</strong><span>'+x[0]+'</span></article>').join("");
+ root.querySelector("#lcStats").innerHTML=[["Base completa",coverage.total||0],["Con coincidencia",coverage.marcadas||0],["Sin revisión documentada",coverage.sinRevisar||0],["Confirmadas",coverage.confirmadas||0],["Discrepancias",coverage.discrepancias||0]].map(x=>'<article class="lc-card"><strong>'+Number(x[1]).toLocaleString("es-CO")+'</strong><span>'+x[0]+'</span></article>').join("");
  const totalExcel=coverage.total||0, marcados=coverage.marcadas||0, sinMarca=coverage.sinMarca||0;
  const employeeCounts=["Gelen","Jefferson","Valery","Lorena","Vanessa"].map(name=>({name,count:(coverage.porEmpleado||{})[name]||0}));
  const pct=totalExcel?marcados/totalExcel*100:0;
