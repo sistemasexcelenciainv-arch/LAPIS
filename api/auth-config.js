@@ -20,7 +20,7 @@ module.exports = async function handler(req, res) {
 
   if (!supabaseUrl || !supabasePublishableKey) {
     return res.status(503).json({
-      error: "La configuración pública de Supabase no está completa en Vercel."
+      error: "La configuración pública de Supabase no está completa en el entorno de LAPIS."
     });
   }
 
