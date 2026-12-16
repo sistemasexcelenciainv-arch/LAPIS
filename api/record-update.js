@@ -305,7 +305,38 @@ module.exports = async function handler(req, res) {
 
             const codigoOriginal = cleanText(body.codigo_original);
             const codigoInventario = cleanText(body.codigo_inventario);
+            const numeroOficial = cleanText(body.numero_oficial);
             const observaciones = cleanText(body.observaciones);
+
+            const { data: existingVault, error: existingVaultError } = await db
+                .from("sepulturas")
+                .select("id, cementerio_id")
+                .eq("id", id)
+                .maybeSingle();
+            if (existingVaultError) throw existingVaultError;
+            if (!existingVault) {
+                return res.status(404).json({ error: "No se encontró la bóveda." });
+            }
+
+            const { data: cemetery, error: cemeteryLookupError } = await db
+                .from("cementerios")
+                .select("nombre")
+                .eq("id", existingVault.cementerio_id)
+                .maybeSingle();
+            if (cemeteryLookupError) throw cemeteryLookupError;
+
+            const cemeteryNameNormalized = String(cemetery?.nombre || "")
+                .normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+            const isSerafin = cemeteryNameNormalized.includes("serafin");
+
+            if (isSerafin && !numeroOficial) {
+                return res.status(400).json({
+                    error: "El número oficial es obligatorio para las bóvedas del Cementerio Serafín."
+                });
+            }
+            if (numeroOficial.length > 120) {
+                return res.status(400).json({ error: "El número oficial supera 120 caracteres." });
+            }
 
             if (
                 !Number.isSafeInteger(pabellon) || pabellon <= 0 ||
@@ -340,7 +371,8 @@ module.exports = async function handler(req, res) {
 
             const changes = {
                 codigo_original: codigoOriginal,
-                codigo_inventario: codigoInventario || null,
+                codigo_inventario: isSerafin ? null : (codigoInventario || null),
+                numero_oficial: isSerafin ? numeroOficial : null,
                 pabellon,
                 galeria,
                 fila,
@@ -359,6 +391,7 @@ module.exports = async function handler(req, res) {
                     cementerio_id,
                     codigo_original,
                     codigo_inventario,
+                    numero_oficial,
                     pabellon,
                     galeria,
                     fila,
@@ -374,7 +407,7 @@ module.exports = async function handler(req, res) {
 
                 if (error.code === "23505") {
                     return res.status(409).json({
-                        error: "El código original ya está asignado a otra bóveda."
+                        error: "El código original o número oficial ya está asignado a otra bóveda del mismo cementerio."
                     });
                 }
 
