@@ -92,19 +92,108 @@ module.exports = async function handler(req, res) {
 
         if (String(req.query.mode || req.body?.mode || "") === "coincidencias") {
             if (req.method === "GET") {
-                const [lotsResult, rowsResult] = await Promise.all([
+                const [lotsResult, rowsResult, sourceResult, cutsResult] = await Promise.all([
                     db.from("lapis_conciliacion_lotes").select("id,nombre_archivo,empleado,importado_por,total_registros,creado_en").order("creado_en", { ascending: false }),
-                    db.from("lapis_conciliacion_registros").select("*").order("creado_en", { ascending: false }).range(0, 1999)
+                    db.from("lapis_conciliacion_registros").select("*").order("creado_en", { ascending: false }).range(0, 1999),
+                    db.from("lapis_conciliacion_fuente").select("id,base_lote_id,fila_excel,marca_coincidencia,empleado_coincidencia,tiene_variantes,estado_revision,revisado_por,revisado_en,observacion").order("fila_excel").range(0, 4999),
+                    db.from("lapis_conciliacion_cortes").select("*").order("fecha_corte", { ascending: false }).limit(52)
                 ]);
                 if (lotsResult.error) throw lotsResult.error;
                 if (rowsResult.error) throw rowsResult.error;
+                if (sourceResult.error) throw sourceResult.error;
+                if (cutsResult.error) throw cutsResult.error;
                 const rows = rowsResult.data || [];
+                const source = sourceResult.data || [];
                 const resumen = { total: rows.length, pendiente: 0, confirmada: 0, parcial: 0, discrepancia: 0 };
                 rows.forEach(row => { resumen[row.estado] = (resumen[row.estado] || 0) + 1; });
-                return res.status(200).json({ authenticated: true, lotes: lotsResult.data || [], registros: rows, resumen });
+                const cobertura = { total: source.length, marcadas: 0, sinMarca: 0, sinRevisar: 0, revisadasSinCoincidencia: 0, pendientesValidacion: 0, confirmadas: 0, parciales: 0, discrepancias: 0, conVariantes: 0, porEmpleado: {} };
+                source.forEach(row => {
+                    if (row.marca_coincidencia) {
+                        cobertura.marcadas++;
+                        const name = row.empleado_coincidencia || "Sin asignar";
+                        cobertura.porEmpleado[name] = (cobertura.porEmpleado[name] || 0) + 1;
+                    } else cobertura.sinMarca++;
+                    if (row.tiene_variantes) cobertura.conVariantes++;
+                    if (row.estado_revision === "sin_revisar") cobertura.sinRevisar++;
+                    else if (row.estado_revision === "revisada_sin_coincidencia") cobertura.revisadasSinCoincidencia++;
+                    else if (row.estado_revision === "pendiente_validacion") cobertura.pendientesValidacion++;
+                    else if (row.estado_revision === "confirmada") cobertura.confirmadas++;
+                    else if (row.estado_revision === "parcial") cobertura.parciales++;
+                    else if (row.estado_revision === "discrepancia") cobertura.discrepancias++;
+                });
+                return res.status(200).json({ authenticated: true, lotes: lotsResult.data || [], registros: rows, resumen, fuente: source, cobertura, cortes: cutsResult.data || [] });
             }
             if (req.method === "POST") {
                 const body = req.body || {};
+                if (body.action === "import_base") {
+                    const fingerprint = String(body.huella_archivo || "").trim();
+                    const filename = String(body.nombre_archivo || "").trim().slice(0,255);
+                    const total = Number(body.total_registros);
+                    const start = Number(body.inicio || 0);
+                    const batch = Array.isArray(body.registros) ? body.registros : [];
+                    if (!fingerprint || !filename || total !== 3365 || !batch.length || batch.length > 300 || start < 0 || start + batch.length > total) {
+                        return res.status(400).json({ error: "Carga de base inválida. Se esperan 3.365 filas en lotes de hasta 300." });
+                    }
+                    let { data: baseLot, error: findError } = await db.from("lapis_conciliacion_lotes")
+                        .select("id,total_registros").eq("huella_archivo", fingerprint).maybeSingle();
+                    if (findError) throw findError;
+                    if (!baseLot) {
+                        const created = await db.from("lapis_conciliacion_lotes").insert({
+                            nombre_archivo: filename, empleado: "Base maestra de cinco archivos",
+                            importado_por: funcionario.username, total_registros: total, huella_archivo: fingerprint
+                        }).select("id,total_registros").single();
+                        if (created.error) throw created.error;
+                        baseLot = created.data;
+                    }
+                    const cleanSource = batch.map(r => ({
+                        base_lote_id: baseLot.id,
+                        fila_excel: Number(r.fila_excel),
+                        datos_origen: r.datos_origen && typeof r.datos_origen === "object" ? r.datos_origen : {},
+                        variantes_fuente: r.variantes_fuente && typeof r.variantes_fuente === "object" ? r.variantes_fuente : {},
+                        tiene_variantes: r.tiene_variantes === true,
+                        marca_coincidencia: r.marca_coincidencia === true,
+                        empleado_coincidencia: String(r.empleado_coincidencia || "").slice(0,100) || null,
+                        celdas_marcadas: String(r.celdas_marcadas || "").slice(0,3000),
+                        colores_detectados: String(r.colores_detectados || "").slice(0,1000),
+                        numero_celdas_marcadas: Number.isFinite(Number(r.numero_celdas_marcadas)) ? Number(r.numero_celdas_marcadas) : null,
+                        estado_revision: r.marca_coincidencia === true ? "pendiente_validacion" : "sin_revisar"
+                    }));
+                    if (cleanSource.some(r => !Number.isInteger(r.fila_excel) || r.fila_excel < 2 || r.fila_excel > 3366)) {
+                        return res.status(400).json({ error: "Hay números de fila Excel inválidos." });
+                    }
+                    const inserted = await db.from("lapis_conciliacion_fuente").upsert(cleanSource, { onConflict: "base_lote_id,fila_excel", ignoreDuplicates: true });
+                    if (inserted.error) throw inserted.error;
+                    const { count, error: countError } = await db.from("lapis_conciliacion_fuente")
+                        .select("id", { count: "exact", head: true }).eq("base_lote_id", baseLot.id);
+                    if (countError) throw countError;
+                    return res.status(200).json({ success: true, lote_id: baseLot.id, recibidos: batch.length, almacenados: count || 0, total });
+                }
+                if (body.action === "snapshot") {
+                    const sourceResult = await db.from("lapis_conciliacion_fuente")
+                        .select("base_lote_id,marca_coincidencia,empleado_coincidencia,estado_revision").order("fila_excel").range(0,4999);
+                    if (sourceResult.error) throw sourceResult.error;
+                    const source = sourceResult.data || [];
+                    if (source.length !== 3365) return res.status(409).json({ error: "No se puede cerrar el corte: la base completa no está cargada (3.365 filas)." });
+                    const porEmpleado = {};
+                    const stats = { total_excel: source.length, coincidencias_marcadas: 0, sin_marca: 0, sin_revisar: 0, revisadas_sin_coincidencia: 0, pendientes_validacion: 0, confirmadas: 0, parciales: 0, discrepancias: 0 };
+                    source.forEach(row => {
+                        if (row.marca_coincidencia) { stats.coincidencias_marcadas++; const e=row.empleado_coincidencia||"Sin asignar"; porEmpleado[e]=(porEmpleado[e]||0)+1; }
+                        else stats.sin_marca++;
+                        if (row.estado_revision==="sin_revisar") stats.sin_revisar++;
+                        else if (row.estado_revision==="revisada_sin_coincidencia") stats.revisadas_sin_coincidencia++;
+                        else if (row.estado_revision==="pendiente_validacion") stats.pendientes_validacion++;
+                        else if (row.estado_revision==="confirmada") stats.confirmadas++;
+                        else if (row.estado_revision==="parcial") stats.parciales++;
+                        else if (row.estado_revision==="discrepancia") stats.discrepancias++;
+                    });
+                    const created = await db.from("lapis_conciliacion_cortes").insert({
+                        base_lote_id: source[0].base_lote_id, etiqueta: String(body.etiqueta || "Corte semanal").slice(0,120),
+                        creado_por: funcionario.username, ...stats, por_empleado: porEmpleado,
+                        notas: String(body.notas || "").slice(0,2000)
+                    }).select("*").single();
+                    if (created.error) throw created.error;
+                    return res.status(201).json({ success: true, corte: created.data });
+                }
                 const empleado = String(body.empleado || "").trim().slice(0, 100);
                 const nombre_archivo = String(body.nombre_archivo || "").trim().slice(0, 255);
                 const huella_archivo = String(body.huella_archivo || "").trim();
@@ -148,6 +237,16 @@ module.exports = async function handler(req, res) {
             }
             if (req.method === "PATCH") {
                 const body = req.body || {};
+                if (body.fila_excel && ["sin_revisar","revisada_sin_coincidencia","pendiente_validacion","confirmada","parcial","discrepancia"].includes(body.estado_revision)) {
+                    const update = await db.from("lapis_conciliacion_fuente").update({
+                        estado_revision: body.estado_revision, observacion: String(body.observacion || "").slice(0,2000),
+                        revisado_por: funcionario.username, revisado_en: new Date().toISOString(), actualizado_en: new Date().toISOString()
+                    }).eq("fila_excel", Number(body.fila_excel)).select("id,fila_excel,estado_revision,revisado_por,revisado_en,observacion").single();
+                    if (update.error) throw update.error;
+                    const legacyState = body.estado_revision === "confirmada" ? "confirmada" : body.estado_revision === "parcial" ? "parcial" : body.estado_revision === "discrepancia" ? "discrepancia" : "pendiente";
+                    await db.from("lapis_conciliacion_registros").update({ estado: legacyState, observacion: String(body.observacion || "").slice(0,2000), actualizado_en: new Date().toISOString() }).eq("fila_origen", Number(body.fila_excel));
+                    return res.status(200).json({ success: true, registro: update.data });
+                }
                 if (!body.id || !["pendiente","confirmada","parcial","discrepancia"].includes(body.estado)) return res.status(400).json({ error: "Estado o registro no válido." });
                 const result = await db.from("lapis_conciliacion_registros").update({ estado: body.estado, observacion: String(body.observacion || "").slice(0,2000), actualizado_en: new Date().toISOString() }).eq("id", body.id).select("id,estado,observacion").single();
                 if (result.error) throw result.error;
