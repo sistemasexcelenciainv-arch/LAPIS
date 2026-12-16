@@ -8,9 +8,10 @@ node_modules/
 .wrangler/
 .dev.vars
 .dev.vars.*
+.env*
 .git/
 .github/
 .gitignore
 .assetsignore
 *.md
-Lector-de-imagen-main.zip
+*.zip
