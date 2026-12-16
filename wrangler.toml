@@ -15,3 +15,8 @@ NODE_ENV = "production"
 
 [observability]
 enabled = true
+
+# Reuse the existing private R2 bucket; do not create or migrate objects.
+[[r2_buckets]]
+binding = "LAPIS_PHOTOS"
+bucket_name = "inventario-cementerio"
