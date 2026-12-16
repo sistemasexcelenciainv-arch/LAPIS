@@ -163,10 +163,9 @@
                         <div class="lapis-module-icon">▧</div>
 
                         <div>
-                            <strong>Escáner OCR</strong>
+                            <strong>Registros</strong>
                             <span>
-                                Digitalización y reconocimiento
-                                de inscripciones en lápidas.
+                                Registro fotográfico y documental de bóvedas y fallecidos.
                             </span>
                         </div>
 
@@ -216,17 +215,97 @@
 // LAPIS - CONEXIÓN DE LOS MÓDULOS
 // ============================================
 
-// BOTÓN: CONSULTA DE BÓVEDAS
-dashboard.querySelector("#lapisOpenVaults")
-    .addEventListener("click", () => {
+// Selector obligatorio de cementerio antes de abrir Registros o Consultas.
+let cemeteryPicker = null;
 
-        if (window.LAPISVaults) {
-            window.LAPISVaults.open();
-        } else {
-            alert("No se pudo cargar el módulo de consulta.");
+async function showCemeteryPicker(action) {
+    if (!cemeteryPicker) {
+        cemeteryPicker = document.createElement("div");
+        cemeteryPicker.id = "lapisCemeteryPicker";
+        cemeteryPicker.style.cssText = "position:fixed;inset:0;z-index:920000;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(15,23,42,.68);font-family:Inter,Arial,sans-serif;";
+        document.body.appendChild(cemeteryPicker);
+    }
+
+    cemeteryPicker.style.display = "flex";
+    cemeteryPicker.innerHTML = '<div style="width:min(560px,100%);padding:25px;border-radius:22px;background:#fff;box-shadow:0 25px 80px rgba(0,0,0,.28)"><div style="font-size:11px;font-weight:850;letter-spacing:1.4px;color:#64748b;text-transform:uppercase">LAPIS · SELECCIÓN DE CEMENTERIO</div><h2 style="margin:8px 0 5px;font-size:23px;font-weight:850;color:#17232d">¿En qué cementerio vas a trabajar?</h2><p style="margin:0 0 18px;color:#64748b;font-size:13px">Selecciona el cementerio para separar correctamente los registros y las consultas.</p><div id="lapisCemeteryChoices" style="display:grid;gap:10px"><div style="padding:18px;border-radius:13px;background:#f1f5f9;color:#64748b">Cargando cementerios...</div></div><button id="lapisCemeteryCancel" type="button" style="margin-top:15px;padding:10px 14px;border-radius:10px;border:1px solid #dbe3ea;background:white;color:#475569;font-weight:750">Cancelar</button></div>';
+
+    cemeteryPicker.querySelector("#lapisCemeteryCancel").addEventListener("click", () => {
+        cemeteryPicker.style.display = "none";
+        dashboard.style.display = "block";
+        document.body.classList.add("overflow-hidden");
+    });
+
+    try {
+        const response = await fetch("/api/vaults?mode=cemeteries", {
+            credentials: "same-origin",
+            cache: "no-store"
+        });
+        const result = await response.json();
+        if (!response.ok || !Array.isArray(result.cementerios)) {
+            throw new Error(result.error || "No fue posible cargar los cementerios.");
         }
 
-    });
+        const choices = cemeteryPicker.querySelector("#lapisCemeteryChoices");
+        choices.innerHTML = "";
+        result.cementerios.filter(c => c.estado === true).forEach(cemetery => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;padding:17px;border:1px solid #dbe4e9;border-radius:14px;background:#f8fafc;text-align:left;color:#17232d;cursor:pointer";
+            const title = document.createElement("strong");
+            title.textContent = cemetery.nombre;
+            title.style.cssText = "font-size:15px;font-weight:850";
+            const hint = document.createElement("span");
+            hint.textContent = action === "registros" ? "Abrir formulario de registro →" : "Abrir inventario y consultas →";
+            hint.style.cssText = "display:block;margin-top:4px;color:#64748b;font-size:11px";
+            const copy = document.createElement("span");
+            copy.append(title,hint);
+            const arrow = document.createElement("span");
+            arrow.textContent = "›";
+            arrow.style.cssText = "font-size:24px;color:#2581a8";
+            button.append(copy,arrow);
+            button.addEventListener("click", () => {
+                cemeteryPicker.style.display = "none";
+                if (action === "registros") {
+                    window.LAPISSelectedCemetery = { id:String(cemetery.id), name:cemetery.nombre };
+                    document.dispatchEvent(new CustomEvent("lapis:cemetery-selected", {
+                        detail:{ id:String(cemetery.id), name:cemetery.nombre }
+                    }));
+                    dashboard.style.display = "none";
+                    document.body.classList.remove("overflow-hidden");
+                    backButton.style.display = "block";
+                    const scanner = document.querySelector("body > div.max-w-6xl");
+                    if (!scanner) {
+                        dashboard.style.display = "block";
+                        backButton.style.display = "none";
+                        document.body.classList.add("overflow-hidden");
+                        alert("No se encontró el módulo de registros.");
+                        return;
+                    }
+                    scanner.style.display = "flex";
+                    scanner.scrollIntoView({ behavior:"smooth", block:"start" });
+                } else if (window.LAPISVaults) {
+                    window.LAPISVaults.open(String(cemetery.id));
+                } else {
+                    dashboard.style.display = "block";
+                    document.body.classList.add("overflow-hidden");
+                    alert("No se pudo cargar el módulo de consultas.");
+                }
+            });
+            choices.appendChild(button);
+        });
+        if (!choices.children.length) {
+            choices.innerHTML = '<div style="padding:18px;border-radius:13px;background:#fff7ed;color:#9a3412">No hay cementerios activos disponibles.</div>';
+        }
+    } catch (error) {
+        cemeteryPicker.querySelector("#lapisCemeteryChoices").innerHTML =
+            '<div style="padding:18px;border-radius:13px;background:#fff1f2;color:#be123c"></div>';
+        cemeteryPicker.querySelector("#lapisCemeteryChoices > div").textContent = error.message;
+    }
+}
+
+// BOTÓN: CONSULTA DE BÓVEDAS
+dashboard.querySelector("#lapisOpenVaults")
+    .addEventListener("click", () => showCemeteryPicker("consultas"));
 dashboard.querySelector("#lapisOpenReports").addEventListener("click", () => {
     if (window.LAPISReports) window.LAPISReports.open();
     else alert("No se pudo cargar el módulo de estudios e informes.");
@@ -235,56 +314,7 @@ dashboard.querySelector("#lapisOpenReports").addEventListener("click", () => {
 
 // BOTÓN: ESCÁNER OCR
 dashboard.querySelector("#lapisOpenScanner")
-    .addEventListener("click", () => {
-
-        try {
-
-            // Ocultar el panel principal y liberar el scroll del overlay.
-            dashboard.style.display = "none";
-            document.body.classList.remove("overflow-hidden");
-
-            // Mostrar botón para regresar
-            backButton.style.display = "block";
-
-            // Localizar el contenedor original del escáner
-            const scanner = document.querySelector(
-                "body > div.max-w-6xl"
-            );
-
-            if (!scanner) {
-                dashboard.style.display = "block";
-                document.body.classList.add("overflow-hidden");
-                backButton.style.display = "none";
-
-                alert("No se encontró el módulo del escáner.");
-                return;
-            }
-
-            // Asegurar que el módulo esté visible
-            scanner.style.display = "flex";
-
-            // Abrir el escáner
-            scanner.scrollIntoView({
-                behavior: "smooth",
-                block: "start"
-            });
-
-        } catch (error) {
-
-            console.error(
-                "[LAPIS] Error abriendo el escáner:",
-                error
-            );
-
-            dashboard.style.display = "block";
-            document.body.classList.add("overflow-hidden");
-            backButton.style.display = "none";
-
-            alert("No fue posible abrir el escáner OCR.");
-
-        }
-
-    });
+    .addEventListener("click", () => showCemeteryPicker("registros"));
 
 
         backButton = document.createElement("button");
