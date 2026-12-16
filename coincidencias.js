@@ -99,6 +99,35 @@ function mount(){
  root.querySelector("#lcDoImport").addEventListener("click",importWorkbook);
  return root;
 }
+async function createSnapshot(){
+ const label="Corte semanal · "+new Date().toLocaleDateString("es-CO");
+ if(!confirm("¿Registrar el corte de seguimiento con las cifras actuales? Este registro quedará en el histórico y no se sobrescribirá."))return;
+ try{const res=await fetch("/api/vaults?mode=coincidencias",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"coincidencias",action:"snapshot",etiqueta:label})});const data=await res.json();if(!res.ok)throw new Error(data.error||"No se pudo registrar el corte.");await load();alert("Corte semanal guardado correctamente.");}catch(e){alert(e.message);}
+}
+async function importBaseWorkbook(){
+ const file=root.querySelector("#lcBaseFile").files[0],msg=root.querySelector("#lcBaseMessage"),btn=root.querySelector("#lcDoBaseImport");
+ if(!file){msg.textContent="Selecciona el consolidado maestro de 3.365 filas.";return;}
+ if(!window.XLSX){msg.textContent="No se cargó el lector Excel. Recarga la página.";return;}
+ btn.disabled=true;
+ try{
+  msg.textContent="Leyendo y validando las 3.365 filas...";
+  const wb=XLSX.read(await file.arrayBuffer(),{type:"array"});
+  const sheet=wb.Sheets["Base completa"];if(!sheet)throw new Error('No existe la hoja "Base completa". Selecciona Consolidado_Maestro_Cobertura_LAPIS_3365.xlsx.');
+  const data=XLSX.utils.sheet_to_json(sheet,{defval:"",raw:false});
+  if(data.length!==3365)throw new Error("Se esperaban 3.365 filas y se encontraron "+data.length+". No se importó nada.");
+  const expectedMarked=data.filter(r=>String(r.marca_coincidencia).toLowerCase()==="true").length;
+  if(expectedMarked!==800)throw new Error("Se esperaban 800 marcas iniciales y se encontraron "+expectedMarked+". No se importó nada.");
+  const metadata=new Set(["fila_excel","marca_coincidencia","empleado_coincidencia","celdas_marcadas","colores_detectados","numero_celdas_marcadas","diferencias_entre_archivos","variantes_fuente_json"]);
+  const rows=data.map(r=>{const original={};Object.keys(r).forEach(k=>{if(!metadata.has(k))original[k]=r[k];});let variants={};try{variants=JSON.parse(r.variantes_fuente_json||"{}");}catch(_){}return {fila_excel:Number(r.fila_excel),datos_origen:original,variantes_fuente:variants,tiene_variantes:String(r.diferencias_entre_archivos).toLowerCase()==="true",marca_coincidencia:String(r.marca_coincidencia).toLowerCase()==="true",empleado_coincidencia:r.empleado_coincidencia||"",celdas_marcadas:r.celdas_marcadas||"",colores_detectados:r.colores_detectados||"",numero_celdas_marcadas:r.numero_celdas_marcadas||0};});
+  const digest=await crypto.subtle.digest("SHA-256",await file.arrayBuffer()),hash=[...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,"0")).join("");
+  for(let start=0;start<rows.length;start+=250){
+   msg.textContent="Guardando filas "+Math.min(start+250,rows.length).toLocaleString("es-CO")+" de 3.365...";
+   const res=await fetch("/api/vaults?mode=coincidencias",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"coincidencias",action:"import_base",nombre_archivo:file.name,huella_archivo:hash,total_registros:rows.length,inicio:start,registros:rows.slice(start,start+250)})});
+   const out=await res.json();if(!res.ok)throw new Error(out.error||"Falló la carga desde la fila "+(start+1)+".");
+  }
+  await load();msg.textContent="Base completa cargada: 3.365 filas, 800 coincidencias y diferencias entre archivos preservadas.";
+ }catch(e){msg.textContent=e.message;console.error("[LAPIS cobertura]",e);}finally{btn.disabled=false;}
+}
 async function importWorkbook(){
  const file=root.querySelector("#lcFile").files[0],msg=root.querySelector("#lcImportMessage"),btn=root.querySelector("#lcDoImport");
  if(!file){msg.textContent="Selecciona el consolidado Excel.";return;}
