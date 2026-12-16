@@ -10,7 +10,7 @@ function getSupabaseAdmin() {
   const secret = process.env.SUPABASE_SECRET_KEY;
 
   if (!url || !secret) {
-    throw new Error("Falta configurar Supabase en Vercel.");
+    throw new Error("Falta configurar Supabase en el entorno de LAPIS.");
   }
 
   adminClient = createClient(url, secret, {
