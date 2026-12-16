@@ -90,13 +90,23 @@ module.exports = async function handler(req, res) {
             });
         }
 
+        // Selector liviano de cementerios para los módulos Registros y Consulta.
+        if (String(req.query.mode || "") === "cemeteries") {
+            const { data, error } = await db.from("cementerios")
+                .select("id, nombre, estado")
+                .eq("estado", true)
+                .order("nombre");
+            if (error) throw error;
+            return res.status(200).json({ authenticated: true, cementerios: data || [] });
+        }
+
         // Datos de estudios e informes, integrados en esta función existente
         // para no añadir una nueva Serverless Function al proyecto.
         if (String(req.query.mode || "") === "reports") {
             const [cemResult, vaultRows, peopleRows] = await Promise.all([
                 db.from("cementerios").select("id, nombre, estado").order("nombre"),
                 fetchAllPages(() => db.from("sepulturas")
-                    .select("id, serial, cementerio_id, estado, creado_en, actualizado_en")
+                    .select("id, serial, cementerio_id, numero_oficial, estado, creado_en, actualizado_en")
                     .order("id")),
                 fetchAllPages(() => db.from("fallecidos")
                     .select("id, sepultura_id, nombre_completo, es_nn, creado_en, actualizado_en")
@@ -168,7 +178,7 @@ module.exports = async function handler(req, res) {
             let query = db.from("sepulturas")
                 .select(scope === "locations"
                     ? "id, pabellon, galeria, fila"
-                    : "id, serial, cementerio_id, codigo_original, codigo_inventario, pabellon, galeria, fila, estado, observaciones")
+                    : "id, serial, cementerio_id, numero_oficial, codigo_original, codigo_inventario, pabellon, galeria, fila, estado, observaciones")
                 .eq("cementerio_id", cemeteryId);
             if (pavilion) query = query.eq("pabellon", pavilion);
             if (gallery) query = query.eq("galeria", gallery);
@@ -212,6 +222,7 @@ module.exports = async function handler(req, res) {
                     cementerio_id,
                     codigo_original,
                     codigo_inventario,
+                    numero_oficial,
                     pabellon,
                     galeria,
                     fila,
