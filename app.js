@@ -317,12 +317,6 @@ document.addEventListener('lapis:cemetery-selected', event => {
     lapisActualizarFormularioCementerio();
 });
 
-fieldNumeroOficial?.addEventListener('input', () => {
-    if (fieldNumeroOficial.value.trim()) {
-        fieldNumeroOficialWrap?.classList.remove('ring-2', 'ring-amber-400', 'rounded-xl');
-    }
-});
-
 function syncCodigoOriginalFromLocation() {
     const pabellon = document.getElementById('fieldPabellon')?.value.trim() || '0';
     const galeria = document.getElementById('fieldGaleria')?.value.trim() || '0';
@@ -1180,6 +1174,12 @@ document.addEventListener('lapis:authenticated', () => {
     const fieldNumeroOficial = document.getElementById('fieldNumeroOficial');
     const fieldSerialManualWrap = document.getElementById('fieldSerialManualWrap');
     const fieldNumeroOficialWrap = document.getElementById('fieldNumeroOficialWrap');
+
+fieldNumeroOficial?.addEventListener('input', () => {
+    if (fieldNumeroOficial.value.trim()) {
+        fieldNumeroOficialWrap?.classList.remove('ring-2', 'ring-amber-400', 'rounded-xl');
+    }
+});
 
     const fieldEstado = document.getElementById('fieldEstado');
 
