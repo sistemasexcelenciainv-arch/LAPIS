@@ -1812,6 +1812,10 @@ async function deleteFallecido(id, button) {
         }
 
         const isVault = type === "sepultura";
+        const vaultCemetery = isVault
+            ? (data?.cementerios || []).find(c => String(c.id) === String(record.cementerio_id))
+            : null;
+        const isSerafinVault = normalizeSearchText(vaultCemetery?.nombre || "").includes("serafin");
 
         const fields = isVault
             ? `
@@ -1827,7 +1831,7 @@ async function deleteFallecido(id, button) {
                         value="${esc(record.codigo_original || "")}">
                 </div>
 
-                <div class="lv-form-field">
+                <div class="lv-form-field ${isSerafinVault ? "hidden" : ""}">
                     <label for="lvCodigoInventario">
                         Código de inventario
                     </label>
@@ -1836,6 +1840,16 @@ async function deleteFallecido(id, button) {
                         name="codigo_inventario"
                         maxlength="120"
                         value="${esc(record.codigo_inventario || "")}">
+                </div>
+
+                <div class="lv-form-field ${isSerafinVault ? "" : "hidden"} lv-form-wide">
+                    <label for="lvNumeroOficialEdit">Número oficial de bóveda *</label>
+                    <input
+                        id="lvNumeroOficialEdit"
+                        name="numero_oficial"
+                        maxlength="120"
+                        ${isSerafinVault ? "required" : ""}
+                        value="${esc(record.numero_oficial || "")}">
                 </div>
 
                 <div class="lv-form-field">
