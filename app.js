@@ -294,8 +294,7 @@ function updateRecordSaveStatus(state) {
 
 function lapisNombreCementerioSeleccionado() {
     const selector = document.getElementById('fieldCementerio');
-    return String(selector?.selectedOptions?.[0]?.textContent || '')
-        .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+    return String(selector?.selectedOptions?.[0]?.textContent || '').toLowerCase();
 }
 
 function lapisEsSerafinSeleccionado() {
@@ -883,7 +882,11 @@ const fallecidos = peopleRecords
 
             });
 
- 
+            const chosenCemetery = window.LAPISSelectedCemetery;
+            if (chosenCemetery?.id && activos.some(item => String(item.id) === String(chosenCemetery.id))) {
+                selector.value = String(chosenCemetery.id);
+            }
+            lapisActualizarFormularioCementerio();
 
             console.log(
 
