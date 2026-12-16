@@ -95,7 +95,7 @@ module.exports = async function handler(req, res) {
                 const [lotsResult, rowsResult, sourceResult, cutsResult] = await Promise.all([
                     db.from("lapis_conciliacion_lotes").select("id,nombre_archivo,empleado,importado_por,total_registros,creado_en").order("creado_en", { ascending: false }),
                     db.from("lapis_conciliacion_registros").select("*").order("creado_en", { ascending: false }).range(0, 1999),
-                    db.from("lapis_conciliacion_fuente").select("id,base_lote_id,fila_excel,marca_coincidencia,empleado_coincidencia,tiene_variantes,estado_revision,revisado_por,revisado_en,observacion").order("fila_excel").range(0, 4999),
+                    db.from("lapis_conciliacion_fuente").select("id,base_lote_id,fila_excel,datos_origen,variantes_fuente,marca_coincidencia,empleado_coincidencia,tiene_variantes,estado_revision,revisado_por,revisado_en,observacion").order("fila_excel").range(0, 4999),
                     db.from("lapis_conciliacion_cortes").select("*").order("fecha_corte", { ascending: false }).limit(52)
                 ]);
                 if (lotsResult.error) throw lotsResult.error;
