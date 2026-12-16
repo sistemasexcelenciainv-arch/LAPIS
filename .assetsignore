@@ -1,0 +1,16 @@
+# Server-side code and deployment configuration
+api/
+worker.js
+wrangler.toml
+package.json
+package-lock.json
+node_modules/
+.wrangler/
+.dev.vars
+.dev.vars.*
+.git/
+.github/
+.gitignore
+.assetsignore
+README.md
+Lector-de-imagen-main.zip
