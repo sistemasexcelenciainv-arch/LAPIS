@@ -299,7 +299,7 @@ function lapisNombreCementerioSeleccionado() {
 }
 
 function lapisEsSerafinSeleccionado() {
-    return lapisNombreCementerioSeleccionado().includes('serafin');
+    return lapisNombreCementerioSeleccionado().includes('seraf');
 }
 
 function lapisActualizarFormularioCementerio() {
@@ -613,7 +613,8 @@ const fallecidos = peopleRecords
 
                 codigo_original: fieldCodigoOriginal.value.trim(),
 
-                codigo_inventario: fieldSerialManual.value.trim(),
+                codigo_inventario: isSerafin ? '' : fieldSerialManual.value.trim(),
+                numero_oficial: isSerafin ? numeroOficial : null,
 
  
 
