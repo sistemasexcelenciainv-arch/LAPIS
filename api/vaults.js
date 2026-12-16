@@ -176,8 +176,14 @@ module.exports = async function handler(req, res) {
             }
             if (req.method === "PATCH") {
                 const body=req.body||{};
-                if(!body.id||!["pendiente","confirmada","parcial","discrepancia"].includes(body.estado))return res.status(400).json({error:"Estado o registro no válido. La tabla actual admite pendiente, confirmada, parcial y discrepancia."});
-                const result=await db.from("lapis_conciliacion_registros").update({estado:body.estado,observacion:String(body.observacion||"").slice(0,2000),actualizado_en:new Date().toISOString()})
+                const allowed=["sin_revisar","revisada_sin_coincidencia","pendiente_validacion","pendiente","confirmada","parcial","discrepancia"];
+                const requested=body.estado_revision||body.estado;
+                if(!body.id||!allowed.includes(requested))return res.status(400).json({error:"Estado o registro no válido."});
+                const now=new Date().toISOString(), note=String(body.observacion||"").slice(0,1600);
+                const storedState=["confirmada","parcial","discrepancia"].includes(requested)?requested:"pendiente";
+                const metadata={estado_revision:requested,revisado_por:funcionario.username,revisado_en:now};
+                const storedObservation="[[LAPIS_REVISION]] "+JSON.stringify(metadata)+"\\n"+note;
+                const result=await db.from("lapis_conciliacion_registros").update({estado:storedState,observacion:storedObservation,actualizado_en:now})
                     .eq("id",body.id).select("id,estado,observacion,actualizado_en").single();
                 if(result.error)throw result.error;
                 return res.status(200).json({success:true,registro:result.data});
