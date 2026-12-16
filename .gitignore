@@ -5,6 +5,7 @@ node_modules/
 .wrangler/
 .dev.vars
 .dev.vars.*
+.env*
 !.dev.vars.example
 
 # Local build and debug files
