@@ -12,5 +12,5 @@ node_modules/
 .github/
 .gitignore
 .assetsignore
-README.md
+*.md
 Lector-de-imagen-main.zip
