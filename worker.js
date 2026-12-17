@@ -1,18 +1,18 @@
-"use strict";
+import authBootstrap from "./api/auth-bootstrap.js";
+import authConfig from "./api/auth-config.js";
+import authLogin from "./api/auth-login.js";
+import authLogout from "./api/auth-logout.js";
+import authSession from "./api/auth-session.js";
+import dashboardSummary from "./api/dashboard-summary.js";
+import fallecidoDelete from "./api/fallecido-delete.js";
+import historicalImport from "./api/historical-import.js";
+import recordCreate from "./api/record-create.js";
+import recordUpdate from "./api/record-update.js";
+import vaultPhoto from "./api/vault-photo.js";
+import vaults from "./api/vaults.js";
+import r2Storage from "./api/_lib/r2-storage.js";
 
-const authBootstrap = require("./api/auth-bootstrap");
-const authConfig = require("./api/auth-config");
-const authLogin = require("./api/auth-login");
-const authLogout = require("./api/auth-logout");
-const authSession = require("./api/auth-session");
-const dashboardSummary = require("./api/dashboard-summary");
-const fallecidoDelete = require("./api/fallecido-delete");
-const historicalImport = require("./api/historical-import");
-const recordCreate = require("./api/record-create");
-const recordUpdate = require("./api/record-update");
-const vaultPhoto = require("./api/vault-photo");
-const vaults = require("./api/vaults");
-const { setR2Bucket } = require("./api/_lib/r2-storage");
+const { setR2Bucket } = r2Storage;
 
 const API_ROUTES = {
     "/api/auth-bootstrap": authBootstrap,
@@ -152,9 +152,8 @@ async function handleApi(request, env, url) {
         );
     }
 
-    // Los módulos actuales consumen process.env. Workers lo rellena desde
-    // los variables/secrets configurados en el Worker con nodejs_compat.
-    // El binding nativo apunta al bucket existente; no crea ni copia datos.
+    // Las rutas existentes conservan process.env mediante nodejs_compat.
+    // El binding apunta al bucket R2 existente: no crea ni migra objetos.
     setR2Bucket(env.LAPIS_PHOTOS || null);
 
     const req = createLegacyRequest(request, url, body);
@@ -178,7 +177,8 @@ async function handleApi(request, env, url) {
     }
 }
 
-module.exports = {
+// Module Worker entry point required by Cloudflare's Node.js compatibility layer.
+export default {
     async fetch(request, env) {
         const url = new URL(request.url);
 
