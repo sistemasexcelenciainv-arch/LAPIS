@@ -139,7 +139,7 @@ module.exports = async function handler(req, res) {
             if (req.method === "POST") {
                 const body = req.body || {};
                 if (body.action === "snapshot") {
-                    const { data: base, error: e } = await db.from("lapis_conciliacion_lotes").select("id").eq("empleado", "Base maestra de cinco archivos").maybeSingle();
+                    const { data: base, error: e } = await db.from("lapis_conciliacion_lotes").select("id").eq("empleado", "Base maestra de cinco archivos").order("creado_en", { ascending: false }).limit(1).maybeSingle();
                     if (e) throw e;
                     if (!base) return res.status(409).json({ error: "Primero debes cargar la base maestra de 3.365 filas." });
                     const source = await fetchAllPages(() => db.from("lapis_conciliacion_registros").select("estado,marca_coincidencia,empleado,observacion,actualizado_en,datos_origen").eq("lote_id", base.id));
