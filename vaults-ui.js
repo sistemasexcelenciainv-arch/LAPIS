@@ -644,7 +644,7 @@ modal.addEventListener("click", async e => {
 
         const pavilions = [...new Set(
             rows.map(v => v.pabellon).filter(v => v != null)
-        )].sort((a,b) => a-b);
+        )].sort((a,b) => String(a).localeCompare(String(b), 'es', { numeric: true, sensitivity: 'base' }));
 
         fillSelect(
             "lvPavilion",
@@ -688,7 +688,7 @@ modal.addEventListener("click", async e => {
             "lvRow",
             rowNumbers,
             selectedRow,
-            "Fila"
+            "Número de galería"
         );
 
         selectedRow = modal.querySelector("#lvRow").value;
