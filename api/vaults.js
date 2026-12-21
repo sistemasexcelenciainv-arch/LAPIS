@@ -51,9 +51,15 @@ module.exports = async function handler(req, res) {
     res.setHeader("Cache-Control", "no-store, max-age=0");
     res.setHeader("Content-Type", "application/json; charset=utf-8");
 
-    if (req.method !== "GET") {
-        res.setHeader("Allow", "GET");
-        return res.status(405).json({ error: "Método no permitido." });
+    // Coincidencias necesita GET (consulta), POST (importación/cortes)
+    // y PATCH (actualización de revisiones). El inventario normal sigue siendo GET.
+    const requestMode = String(req.query?.mode || req.body?.mode || "");
+    const allowedMethods = requestMode === "coincidencias"
+        ? ["GET", "POST", "PATCH"]
+        : ["GET"];
+    if (!allowedMethods.includes(req.method)) {
+        res.setHeader("Allow", allowedMethods.join(", "));
+        return res.status(405).json({ error: "Método no permitido para esta operación." });
     }
 
     const token = cookies(req).lapis_access_token;
