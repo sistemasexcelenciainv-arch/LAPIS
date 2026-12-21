@@ -300,7 +300,7 @@ module.exports = async function handler(req, res) {
             ];
 
             const pabellon = Number(body.pabellon);
-            const galeria = Number(body.galeria);
+            const galeriaRecibida = String(body.galeria ?? "").trim().toUpperCase();
             const fila = Number(body.fila);
 
             const codigoOriginal = cleanText(body.codigo_original);
@@ -338,14 +338,16 @@ module.exports = async function handler(req, res) {
                 return res.status(400).json({ error: "El número oficial supera 120 caracteres." });
             }
 
-            if (
-                !Number.isSafeInteger(pabellon) || pabellon <= 0 ||
-                !Number.isSafeInteger(galeria) || galeria <= 0 ||
-                !Number.isSafeInteger(fila) || fila <= 0
-            ) {
-                return res.status(400).json({
-                    error: "Pabellón, galería y fila deben ser números enteros mayores que cero."
-                });
+            let galeria;
+            if (!Number.isSafeInteger(pabellon) || pabellon <= 0 || !Number.isSafeInteger(fila) || fila <= 0) {
+                return res.status(400).json({ error: "Pabellón y número de galería deben ser números enteros mayores que cero." });
+            }
+            if (isSerafin) {
+                if (!/^[A-Z]{1,5}$/.test(galeriaRecibida)) return res.status(400).json({ error: "La galería de Serafín debe contener únicamente letras mayúsculas (A-Z)." });
+                galeria = galeriaRecibida;
+            } else {
+                galeria = Number(galeriaRecibida);
+                if (!Number.isSafeInteger(galeria) || galeria <= 0) return res.status(400).json({ error: "La galería debe ser un número entero mayor que cero para este cementerio." });
             }
 
             if (!estados.includes(body.estado)) {
