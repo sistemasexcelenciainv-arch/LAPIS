@@ -116,9 +116,20 @@ async function importBaseWorkbook(){
  try{
   msg.textContent="Leyendo y validando las 3.365 filas...";
   const wb=XLSX.read(await file.arrayBuffer(),{type:"array"});
-  const sheet=wb.Sheets["Base completa"];if(!sheet)throw new Error('No existe la hoja "Base completa". Selecciona Consolidado_Maestro_Cobertura_LAPIS_3365.xlsx.');
-  const data=XLSX.utils.sheet_to_json(sheet,{defval:"",raw:false});
-  if(data.length!==3365)throw new Error("Se esperaban 3.365 filas y se encontraron "+data.length+". No se importó nada.");
+  const sheetNames=wb.SheetNames||[];
+  const candidates=sheetNames.map(name=>{
+   const sheet=wb.Sheets[name];
+   const data=XLSX.utils.sheet_to_json(sheet,{defval:"",raw:false});
+   const marked=data.filter(r=>String(r.marca_coincidencia).toLowerCase()==="true").length;
+   return {name,sheet,data,marked};
+  }).filter(x=>x.data.length===3365 && x.marked===800);
+  const preferred=wb.Sheets["Base completa"];
+  let chosen=preferred?{name:"Base completa",sheet:preferred,data:XLSX.utils.sheet_to_json(preferred,{defval:"",raw:false})}:null;
+  if(!chosen || chosen.data.length!==3365 || chosen.data.filter(r=>String(r.marca_coincidencia).toLowerCase()==="true").length!==800)
+   chosen=candidates[0]||null;
+  if(!chosen)throw new Error("No encontré una hoja con 3.365 filas y 800 coincidencias marcadas. Hojas detectadas: "+(sheetNames.join(", ")||"ninguna")+". Verifica que sea el consolidado maestro correcto.");
+  const sheet=chosen.sheet,data=chosen.data;
+  msg.textContent='Validando hoja "'+chosen.name+'" (3.365 filas)...';
   const expectedMarked=data.filter(r=>String(r.marca_coincidencia).toLowerCase()==="true").length;
   if(expectedMarked!==800)throw new Error("Se esperaban 800 marcas iniciales y se encontraron "+expectedMarked+". No se importó nada.");
   const metadata=new Set(["fila_excel","marca_coincidencia","empleado_coincidencia","celdas_marcadas","colores_detectados","numero_celdas_marcadas","diferencias_entre_archivos","variantes_fuente_json"]);
