@@ -389,7 +389,7 @@
             </span>
 
             <h2 class="text-xl sm:text-2xl font-bold text-slate-900 mt-0.5">
-                Registro de lápida
+                Registro de bóveda
             </h2>
         </div>
 
@@ -480,6 +480,12 @@
                 class="w-full px-3 py-3 rounded-xl border border-slate-300 bg-white">
         </div>
     </div>
+
+                    <div id="fieldNumeroOficialWrap" class="hidden">
+                        <label for="fieldNumeroOficial" class="block text-sm font-bold text-slate-800 mb-1.5">Número oficial de bóveda *</label>
+                        <input id="fieldNumeroOficial" type="text" maxlength="120" autocomplete="off" placeholder="Escribe el número asignado por Serafín" class="w-full px-4 py-2.5 rounded-2xl bg-white border border-amber-400 text-slate-900 text-sm focus:border-amber-600 focus:ring-4 focus:ring-amber-500/10 outline-none transition-all">
+                        <p class="mt-1.5 text-xs text-amber-800">Este número identifica esta bóveda. Debes ingresarlo nuevamente al cambiar de fotografía.</p>
+                    </div>
 </div>
 
             <div class="mt-5 space-y-5">
@@ -490,10 +496,12 @@
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
+                    <div id="fieldSerialManualWrap">
                         <label for="fieldSerialManual" class="block text-sm font-bold text-slate-800 mb-1.5">Serial manual</label>
                         <input id="fieldSerialManual" type="text" placeholder="Opcional" class="w-full px-4 py-2.5 rounded-2xl bg-white border border-slate-300/90 text-slate-900 text-sm focus:border-emerald-600 focus:ring-4 focus:ring-emerald-500/10 outline-none transition-all">
                     </div>
+
+
 
                     <div>
                         <label for="fieldEstado" class="block text-sm font-bold text-slate-800 mb-1.5">Estado</label>
@@ -737,17 +745,17 @@
 <script src="auth-ui.js?v=4"></script>
 
 <!-- Panel principal LAPIS -->
-<script src="dashboard.js?v=4"></script>
+<script src="dashboard.js?v=5"></script>
 
 <!-- Consulta de bóvedas -->
-<script src="vaults-ui.js?v=3"></script>
+<script src="vaults-ui.js?v=4"></script>
 
 <!-- Estudios e informes -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="reports.js?v=2"></script>
 <script src="bulk-pdf.js?v=1"></script>
     
-<!-- Escáner OCR existente -->
-<script src="app.js?v=8"></script>
+<!-- Módulo Registros: OCR y captura de bóvedas -->
+<script src="app.js?v=9"></script>
 </body>
 </html>
