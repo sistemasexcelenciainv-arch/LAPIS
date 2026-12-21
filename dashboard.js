@@ -189,6 +189,11 @@
 
                         <div class="lapis-arrow">›</div>
                     </button>
+                    <button class="lapis-module" id="lapisOpenCoincidencias" type="button">
+                        <div class="lapis-module-icon">⇄</div>
+                        <div><strong>Coincidencias</strong><span>Conciliación de Excel, revisión por empleado y comparación con LAPIS.</span></div>
+                        <div class="lapis-arrow">›</div>
+                    </button>
                     <button class="lapis-module" id="lapisOpenReports" type="button">
                         <div class="lapis-module-icon">▥</div>
                         <div><strong>Estudios e informes</strong><span>Estadísticas por cementerio, crecimiento de registros y últimos movimientos.</span></div>
@@ -306,6 +311,11 @@ async function showCemeteryPicker(action) {
 // BOTÓN: CONSULTA DE BÓVEDAS
 dashboard.querySelector("#lapisOpenVaults")
     .addEventListener("click", () => showCemeteryPicker("consultas"));
+dashboard.querySelector("#lapisOpenCoincidencias").addEventListener("click", () => {
+    dashboard.style.display = "none";
+    if (window.LAPISCoincidencias) window.LAPISCoincidencias.open();
+    else { dashboard.style.display = "block"; alert("No se pudo cargar el módulo Coincidencias."); }
+});
 dashboard.querySelector("#lapisOpenReports").addEventListener("click", () => {
     if (window.LAPISReports) window.LAPISReports.open();
     else alert("No se pudo cargar el módulo de estudios e informes.");
