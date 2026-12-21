@@ -302,15 +302,13 @@ module.exports = async function handler(req, res) {
     );
 
     const pabellon = positiveInteger(body.pabellon);
-    const galeria = positiveInteger(body.galeria);
+    const galeriaRecibida = String(body.galeria ?? "").trim().toUpperCase();
     const fila = positiveInteger(body.fila);
 
-    if (!cementerioId || !pabellon || !galeria || !fila) {
-        return res.status(400).json({
-            success: false,
-            error: "Selecciona un cementerio y completa pabellón, galería y fila con números enteros mayores que cero."
-        });
+    if (!cementerioId || !pabellon || !fila || !galeriaRecibida) {
+        return res.status(400).json({ success: false, error: "Completa cementerio, pabellón, galería y número de galería." });
     }
+    let galeria = null;
 
     const estado = normalizeEstado(body.estado);
 
@@ -502,6 +500,13 @@ let insertedPhotoId = null;
         const cemeteryNameNormalized = String(cementerio.nombre || "")
             .toLowerCase();
         const isSerafin = cemeteryNameNormalized.includes("seraf");
+        if (isSerafin) {
+            if (!/^[A-Z]{1,5}$/.test(galeriaRecibida)) return res.status(400).json({ success: false, error: "La galería de Serafín debe contener únicamente letras mayúsculas (A-Z)." });
+            galeria = galeriaRecibida;
+        } else {
+            galeria = positiveInteger(galeriaRecibida);
+            if (!galeria) return res.status(400).json({ success: false, error: "La galería debe ser un número entero mayor que cero para este cementerio." });
+        }
 
         if (isSerafin && !numeroOficial) {
             return res.status(400).json({

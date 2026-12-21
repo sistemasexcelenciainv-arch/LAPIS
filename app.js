@@ -356,6 +356,7 @@ function invalidateBatchSavesForSharedLocation() {
     ['input', 'change'].forEach(eventName => {
         field.addEventListener(eventName, () => {
             if (id === 'fieldCementerio') lapisActualizarFormularioCementerio();
+            if (id === 'fieldGaleria' && lapisEsSerafinSeleccionado()) field.value = field.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5);
             if (id !== 'fieldCementerio') syncCodigoOriginalFromLocation();
             // Cambiar la ubicación altera el destino de guardado de cada foto del lote.
             invalidateBatchSavesForSharedLocation();
@@ -449,15 +450,14 @@ if (btnSaveRecord) {
 
  
 
-        if (![pabellon, galeria, fila].every(
+        const galeriaNormalizada = isSerafin ? galeria.toUpperCase() : galeria;
 
-            value => /^[1-9]\d*$/.test(value)
-
-        )) {
+        if (!/^[1-9]\d*$/.test(pabellon) || !/^[1-9]\d*$/.test(fila) ||
+            (isSerafin ? !/^[A-Z]{1,5}$/.test(galeriaNormalizada) : !/^[1-9]\d*$/.test(galeriaNormalizada))) {
 
             showToast(
 
-                'La ubicación debe contener números enteros positivos.',
+                isSerafin ? 'La galería de Serafín debe contener únicamente letras (A-Z).' : 'La ubicación debe contener números enteros positivos.',
 
                 'error'
 
@@ -604,7 +604,7 @@ const fallecidos = peopleRecords
 
                 pabellon: Number(pabellon),
 
-                galeria: Number(galeria),
+                galeria: isSerafin ? galeriaNormalizada : Number(galeriaNormalizada),
 
                 fila: Number(fila),
 
