@@ -1869,9 +1869,8 @@ async function deleteFallecido(id, button) {
                     <input
                         id="lvGaleriaEdit"
                         name="galeria"
-                        type="number"
-                        min="1"
-                        step="1"
+                        type="${isSerafinVault ? "text" : "number"}"
+                        ${isSerafinVault ? 'maxlength="5" pattern="[A-Za-z]{1,5}" inputmode="text" autocapitalize="characters" placeholder="Ej. A, B, C"' : 'min="1" step="1" inputmode="numeric"'}
                         required
                         value="${esc(record.galeria)}">
                 </div>
@@ -2032,7 +2031,17 @@ async function deleteFallecido(id, button) {
         `;
 
         editor.style.display = "block";
-        
+
+        const galleryEditInput = editor.querySelector("#lvGaleriaEdit");
+        if (galleryEditInput && isSerafinVault) {
+            galleryEditInput.addEventListener("input", () => {
+                galleryEditInput.value = galleryEditInput.value
+                    .toUpperCase()
+                    .replace(/[^A-Z]/g, "")
+                    .slice(0, 5);
+            });
+        }
+
 const nnEditSelect = editor.querySelector("#lvEsNNEdit");
 
 if (nnEditSelect) {
@@ -2085,9 +2094,35 @@ if (nnEditSelect) {
 }
 
         if (payload.tipo === "sepultura") {
+            const editedVault = (data?.sepulturas || []).find(
+                v => String(v.id) === String(payload.id)
+            );
+            const editedCemetery = (data?.cementerios || []).find(
+                c => String(c.id) === String(editedVault?.cementerio_id)
+            );
+            const isSerafinVault = normalizeSearchText(editedCemetery?.nombre || "").includes("serafin");
+
             payload.pabellon = Number(payload.pabellon);
-            payload.galeria = Number(payload.galeria);
+            payload.galeria = isSerafinVault
+                ? String(payload.galeria ?? "").trim().toUpperCase()
+                : Number(payload.galeria);
             payload.fila = Number(payload.fila);
+
+            if (
+                !Number.isSafeInteger(payload.pabellon) || payload.pabellon <= 0 ||
+                !Number.isSafeInteger(payload.fila) || payload.fila <= 0 ||
+                (isSerafinVault
+                    ? !/^[A-Z]{1,5}$/.test(payload.galeria)
+                    : !Number.isSafeInteger(payload.galeria) || payload.galeria <= 0)
+            ) {
+                showMessage(
+                    isSerafinVault
+                        ? "La galería de Serafín debe contener únicamente letras (A-Z)."
+                        : "Pabellón, galería y fila deben ser números enteros positivos.",
+                    "error"
+                );
+                return;
+            }
         }
 
         saveButton.disabled = true;
