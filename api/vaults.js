@@ -127,8 +127,13 @@ module.exports = async function handler(req, res) {
                 catch (e) { console.error("[LAPIS COINCIDENCIAS GET] lotes", e); return res.status(500).json({ error: "Falló la consulta de lotes de Coincidencias.", etapa: "lotes", codigo: e.code || null }); }
                 try { registros = await fetchAllPages(() => db.from("lapis_conciliacion_registros").select("*").order("creado_en", { ascending: false })); }
                 catch (e) { console.error("[LAPIS COINCIDENCIAS GET] registros", e); return res.status(500).json({ error: "Falló la consulta de registros de Coincidencias.", etapa: "registros", codigo: e.code || null }); }
+                let cortesError = null;
                 try { cortes = await fetchAllPages(() => db.from("lapis_conciliacion_cortes").select("*").order("fecha_corte", { ascending: false })); }
-                catch (e) { console.error("[LAPIS COINCIDENCIAS GET] cortes", e); return res.status(500).json({ error: "Falló la consulta del histórico de cortes.", etapa: "cortes", codigo: e.code || null }); }
+                catch (e) {
+                    console.error("[LAPIS COINCIDENCIAS GET] cortes no disponibles; se continúa sin histórico", { message: e.message, code: e.code, details: e.details });
+                    cortes = [];
+                    cortesError = { etapa: "cortes", codigo: e.code || null, mensaje: "El histórico de cortes no está disponible por permisos de base de datos. Las coincidencias y las importaciones siguen funcionando." };
+                }
                 const base = lotes.find(l => l.empleado === "Base maestra de cinco archivos");
                 const baseRows = base ? registros.filter(r => String(r.lote_id) === String(base.id)) : [];
                 const cobertura = countRows(baseRows);
@@ -142,7 +147,7 @@ module.exports = async function handler(req, res) {
                 });
                 const resumen = { total: registros.length, pendiente: 0, confirmada: 0, parcial: 0, discrepancia: 0 };
                 registros.forEach(r => { resumen[r.estado] = (resumen[r.estado] || 0) + 1; });
-                return res.status(200).json({ authenticated: true, funcionario: { username: funcionario.username, rol: funcionario.rol }, lotes, registros, resumen, fuente, cobertura, cortes });
+                return res.status(200).json({ authenticated: true, funcionario: { username: funcionario.username, rol: funcionario.rol }, lotes, registros, resumen, fuente, cobertura, cortes, advertencia: cortesError });
             }
             if (req.method === "POST") {
                 const body = req.body || {};
