@@ -41,7 +41,7 @@ function matchInventory(r){
 }
 async function load(){
  const res=await fetch("/api/vaults?mode=coincidencias",{credentials:"same-origin",cache:"no-store"});
- const data=await res.json();if(!res.ok)throw new Error(data.error||"No se pudieron cargar las coincidencias.");
+ const data=await res.json();if(!res.ok)throw new Error((data.error||"No se pudieron cargar las coincidencias.")+(data.etapa?" [Etapa: "+data.etapa+"]":"")+(data.codigo?" [Código: "+data.codigo+"]":""));
  rows=data.registros||[];lots=data.lotes||[];sourceRows=data.fuente||[];coverage=data.cobertura||{};cuts=data.cortes||[];render();
 }
 async function loadInventory(){
@@ -171,7 +171,7 @@ async function importBlueCases(){
   const digest=await crypto.subtle.digest("SHA-256",buf),hash=[...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,"0")).join("");
   const response=await fetch("/api/vaults?mode=coincidencias",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"coincidencias",action:"import_blue_cases",nombre_archivo:file.name,huella_archivo:hash,registros:records})});
   const result=await response.json();if(!response.ok)throw new Error(result.error||"No se pudieron importar los casos azules.");
-  msg.textContent="Importación completada: "+result.importados+" casos azules. Se conservaron separados de las coincidencias positivas.";
+  msg.textContent=result.ya_importado?"Este archivo ya estaba importado: se verificaron "+result.importados+" casos azules. No se duplicaron.":"Importación completada: "+result.importados+" casos azules. Se conservaron separados de las coincidencias positivas.";
   await load();
  }catch(e){msg.textContent=e.message;console.error("[LAPIS casos azules]",e);}finally{btn.disabled=false;}
 }
