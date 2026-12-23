@@ -160,6 +160,40 @@ module.exports = async function handler(req, res) {
                     if (error) throw error;
                     return res.status(201).json({ success: true, corte: data });
                 }
+                if (body.action === "import_blue_cases") {
+                    const fingerprint = String(body.huella_archivo || "").trim(), filename = String(body.nombre_archivo || "").trim().slice(0,255);
+                    const input = Array.isArray(body.registros) ? body.registros : [];
+                    if (!fingerprint || !filename || input.length !== 491) return res.status(400).json({ error: "La importación debe contener exactamente 491 casos azules." });
+                    const { data: existing, error: de } = await db.from("lapis_conciliacion_lotes").select("id").eq("huella_archivo", fingerprint).maybeSingle();
+                    if (de) throw de;
+                    if (existing) return res.status(409).json({ error: "Este archivo de casos azules ya fue importado." });
+                    const allowed = new Set(["Vanessa","Valery","Helen"]);
+                    if (input.some(r => !allowed.has(String(r.empleado||"")) || !Number.isInteger(Number(r.fila_origen)) || Number(r.fila_origen)<2 || !String(r.nombre||"").trim()))
+                        return res.status(400).json({ error: "Hay casos sin auxiliar, fila Excel o nombre válido." });
+                    const { data: lot, error: le } = await db.from("lapis_conciliacion_lotes").insert({
+                        nombre_archivo: filename, empleado: "Casos azules: Vanessa, Valery y Helen", importado_por: funcionario.username,
+                        total_registros: input.length, huella_archivo: fingerprint
+                    }).select("id").single();
+                    if (le) throw le;
+                    const clean = input.map(r => ({
+                        lote_id: lot.id, empleado: String(r.empleado), personal: String(r.personal||"").slice(0,150),
+                        archivo_origen: String(r.archivo_origen||"").slice(0,255), hoja_origen: "Hoja1",
+                        fila_origen: Number(r.fila_origen), celdas_marcadas: "Fila identificada como azul en el Excel fuente",
+                        colores_detectados: String(r.colores_detectados||"AZUL · sin coincidencia").slice(0,1000),
+                        numero_celdas_marcadas: 0, marca_coincidencia: false,
+                        fecha_inh: "", licencia: String(r.licencia||"").slice(0,150), protocolo: String(r.protocolo||"").slice(0,150),
+                        nombre_externo: String(r.nombre||"").slice(0,300), cementerio_externo: String(r.cementerio||"").slice(0,100),
+                        sector_externo: String(r.sector||"").slice(0,100), pabellon_externo: String(r.pabellon||"").slice(0,100),
+                        galeria_externa: String(r.galeria||"").slice(0,100), lugar_inh: String(r.lugar_inh||"").slice(0,150),
+                        lugar_no: String(r.lugar_no||"").slice(0,100), fila_externa: String(r.fila||"").slice(0,100),
+                        estado: "pendiente", observacion: String(r.observacion||"").slice(0,3000),
+                        datos_origen: { clasificacion_visual: "AZUL · SIN COINCIDENCIA", archivo_fuente: String(r.archivo_origen||""), fila_excel: Number(r.fila_origen) }
+                    }));
+                    try {
+                        for (let i=0;i<clean.length;i+=200) { const { error } = await db.from("lapis_conciliacion_registros").insert(clean.slice(i,i+200)); if (error) throw error; }
+                    } catch (e) { await db.from("lapis_conciliacion_lotes").delete().eq("id",lot.id); throw e; }
+                    return res.status(201).json({ success:true, lote_id:lot.id, importados:clean.length, clasificacion:"sin_coincidencia" });
+                }
                 if (body.action === "import_base") {
                     const fingerprint = String(body.huella_archivo || "").trim(), filename = String(body.nombre_archivo || "").trim().slice(0,255);
                     const total = Number(body.total_registros), start = Number(body.inicio || 0), batch = Array.isArray(body.registros) ? body.registros : [];
