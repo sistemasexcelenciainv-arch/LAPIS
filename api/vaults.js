@@ -122,11 +122,18 @@ module.exports = async function handler(req, res) {
                 return c;
             };
             if (req.method === "GET") {
-                const [lotes, registros, cortes] = await Promise.all([
-                    fetchAllPages(() => db.from("lapis_conciliacion_lotes").select("*").order("creado_en", { ascending: false })),
-                    fetchAllPages(() => db.from("lapis_conciliacion_registros").select("*").order("creado_en", { ascending: false })),
-                    fetchAllPages(() => db.from("lapis_conciliacion_cortes").select("*").order("fecha_corte", { ascending: false }))
-                ]);
+                let lotes, registros, cortes;
+                try { lotes = await fetchAllPages(() => db.from("lapis_conciliacion_lotes").select("*").order("creado_en", { ascending: false })); }
+                catch (e) { console.error("[LAPIS COINCIDENCIAS GET] lotes", e); return res.status(500).json({ error: "Falló la consulta de lotes de Coincidencias.", etapa: "lotes", codigo: e.code || null }); }
+                try { registros = await fetchAllPages(() => db.from("lapis_conciliacion_registros").select("*").order("creado_en", { ascending: false })); }
+                catch (e) { console.error("[LAPIS COINCIDENCIAS GET] registros", e); return res.status(500).json({ error: "Falló la consulta de registros de Coincidencias.", etapa: "registros", codigo: e.code || null }); }
+                let cortesError = null;
+                try { cortes = await fetchAllPages(() => db.from("lapis_conciliacion_cortes").select("*").order("fecha_corte", { ascending: false })); }
+                catch (e) {
+                    console.error("[LAPIS COINCIDENCIAS GET] cortes no disponibles; se continúa sin histórico", { message: e.message, code: e.code, details: e.details });
+                    cortes = [];
+                    cortesError = { etapa: "cortes", codigo: e.code || null, mensaje: "El histórico de cortes no está disponible por permisos de base de datos. Las coincidencias y las importaciones siguen funcionando." };
+                }
                 const base = lotes.find(l => l.empleado === "Base maestra de cinco archivos");
                 const baseRows = base ? registros.filter(r => String(r.lote_id) === String(base.id)) : [];
                 const cobertura = countRows(baseRows);
@@ -140,7 +147,7 @@ module.exports = async function handler(req, res) {
                 });
                 const resumen = { total: registros.length, pendiente: 0, confirmada: 0, parcial: 0, discrepancia: 0 };
                 registros.forEach(r => { resumen[r.estado] = (resumen[r.estado] || 0) + 1; });
-                return res.status(200).json({ authenticated: true, funcionario: { username: funcionario.username, rol: funcionario.rol }, lotes, registros, resumen, fuente, cobertura, cortes });
+                return res.status(200).json({ authenticated: true, funcionario: { username: funcionario.username, rol: funcionario.rol }, lotes, registros, resumen, fuente, cobertura, cortes, advertencia: cortesError });
             }
             if (req.method === "POST") {
                 const body = req.body || {};
@@ -159,6 +166,45 @@ module.exports = async function handler(req, res) {
                     }).select("*").single();
                     if (error) throw error;
                     return res.status(201).json({ success: true, corte: data });
+                }
+                if (body.action === "import_blue_cases") {
+                    const fingerprint = String(body.huella_archivo || "").trim(), filename = String(body.nombre_archivo || "").trim().slice(0,255);
+                    const input = Array.isArray(body.registros) ? body.registros : [];
+                    if (!fingerprint || !filename || input.length !== 491) return res.status(400).json({ error: "La importación debe contener exactamente 491 casos azules." });
+                    const { data: existing, error: de } = await db.from("lapis_conciliacion_lotes").select("id").eq("huella_archivo", fingerprint).maybeSingle();
+                    if (de) throw de;
+                    if (existing) {
+                        const { count, error: countError } = await db.from("lapis_conciliacion_registros").select("id", { count: "exact", head: true }).eq("lote_id", existing.id);
+                        if (countError) throw countError;
+                        if (Number(count || 0) === 491) return res.status(200).json({ success: true, ya_importado: true, importados: 491, lote_id: existing.id, clasificacion: "sin_coincidencia" });
+                        return res.status(409).json({ error: "El archivo tiene un lote previo incompleto (" + Number(count || 0) + " de 491 registros). No se duplicó ni se modificó." });
+                    }
+                    const allowed = new Set(["Vanessa","Valery","Helen"]);
+                    if (input.some(r => !allowed.has(String(r.empleado||"")) || !Number.isInteger(Number(r.fila_origen)) || Number(r.fila_origen)<2 || !String(r.nombre||"").trim()))
+                        return res.status(400).json({ error: "Hay casos sin auxiliar, fila Excel o nombre válido." });
+                    const { data: lot, error: le } = await db.from("lapis_conciliacion_lotes").insert({
+                        nombre_archivo: filename, empleado: "Casos azules: Vanessa, Valery y Helen", importado_por: funcionario.username,
+                        total_registros: input.length, huella_archivo: fingerprint
+                    }).select("id").single();
+                    if (le) throw le;
+                    const clean = input.map(r => ({
+                        lote_id: lot.id, empleado: String(r.empleado), personal: String(r.personal||"").slice(0,150),
+                        archivo_origen: String(r.archivo_origen||"").slice(0,255), hoja_origen: "Hoja1",
+                        fila_origen: Number(r.fila_origen), celdas_marcadas: "Fila identificada como azul en el Excel fuente",
+                        colores_detectados: String(r.colores_detectados||"AZUL · sin coincidencia").slice(0,1000),
+                        numero_celdas_marcadas: 0, marca_coincidencia: false,
+                        fecha_inh: "", licencia: String(r.licencia||"").slice(0,150), protocolo: String(r.protocolo||"").slice(0,150),
+                        nombre_externo: String(r.nombre||"").slice(0,300), cementerio_externo: String(r.cementerio||"").slice(0,100),
+                        sector_externo: String(r.sector||"").slice(0,100), pabellon_externo: String(r.pabellon||"").slice(0,100),
+                        galeria_externa: String(r.galeria||"").slice(0,100), lugar_inh: String(r.lugar_inh||"").slice(0,150),
+                        lugar_no: String(r.lugar_no||"").slice(0,100), fila_externa: String(r.fila||"").slice(0,100),
+                        estado: "pendiente", observacion: String(r.observacion||"").slice(0,3000),
+                        datos_origen: { clasificacion_visual: "AZUL · SIN COINCIDENCIA", archivo_fuente: String(r.archivo_origen||""), fila_excel: Number(r.fila_origen) }
+                    }));
+                    try {
+                        for (let i=0;i<clean.length;i+=200) { const { error } = await db.from("lapis_conciliacion_registros").insert(clean.slice(i,i+200)); if (error) throw error; }
+                    } catch (e) { await db.from("lapis_conciliacion_lotes").delete().eq("id",lot.id); throw e; }
+                    return res.status(201).json({ success:true, lote_id:lot.id, importados:clean.length, clasificacion:"sin_coincidencia" });
                 }
                 if (body.action === "import_base") {
                     const fingerprint = String(body.huella_archivo || "").trim(), filename = String(body.nombre_archivo || "").trim().slice(0,255);
