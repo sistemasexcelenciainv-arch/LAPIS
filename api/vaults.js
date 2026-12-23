@@ -122,11 +122,13 @@ module.exports = async function handler(req, res) {
                 return c;
             };
             if (req.method === "GET") {
-                const [lotes, registros, cortes] = await Promise.all([
-                    fetchAllPages(() => db.from("lapis_conciliacion_lotes").select("*").order("creado_en", { ascending: false })),
-                    fetchAllPages(() => db.from("lapis_conciliacion_registros").select("*").order("creado_en", { ascending: false })),
-                    fetchAllPages(() => db.from("lapis_conciliacion_cortes").select("*").order("fecha_corte", { ascending: false }))
-                ]);
+                let lotes, registros, cortes;
+                try { lotes = await fetchAllPages(() => db.from("lapis_conciliacion_lotes").select("*").order("creado_en", { ascending: false })); }
+                catch (e) { console.error("[LAPIS COINCIDENCIAS GET] lotes", e); return res.status(500).json({ error: "Falló la consulta de lotes de Coincidencias.", etapa: "lotes", codigo: e.code || null }); }
+                try { registros = await fetchAllPages(() => db.from("lapis_conciliacion_registros").select("*").order("creado_en", { ascending: false })); }
+                catch (e) { console.error("[LAPIS COINCIDENCIAS GET] registros", e); return res.status(500).json({ error: "Falló la consulta de registros de Coincidencias.", etapa: "registros", codigo: e.code || null }); }
+                try { cortes = await fetchAllPages(() => db.from("lapis_conciliacion_cortes").select("*").order("fecha_corte", { ascending: false })); }
+                catch (e) { console.error("[LAPIS COINCIDENCIAS GET] cortes", e); return res.status(500).json({ error: "Falló la consulta del histórico de cortes.", etapa: "cortes", codigo: e.code || null }); }
                 const base = lotes.find(l => l.empleado === "Base maestra de cinco archivos");
                 const baseRows = base ? registros.filter(r => String(r.lote_id) === String(base.id)) : [];
                 const cobertura = countRows(baseRows);
@@ -166,7 +168,12 @@ module.exports = async function handler(req, res) {
                     if (!fingerprint || !filename || input.length !== 491) return res.status(400).json({ error: "La importación debe contener exactamente 491 casos azules." });
                     const { data: existing, error: de } = await db.from("lapis_conciliacion_lotes").select("id").eq("huella_archivo", fingerprint).maybeSingle();
                     if (de) throw de;
-                    if (existing) return res.status(409).json({ error: "Este archivo de casos azules ya fue importado." });
+                    if (existing) {
+                        const { count, error: countError } = await db.from("lapis_conciliacion_registros").select("id", { count: "exact", head: true }).eq("lote_id", existing.id);
+                        if (countError) throw countError;
+                        if (Number(count || 0) === 491) return res.status(200).json({ success: true, ya_importado: true, importados: 491, lote_id: existing.id, clasificacion: "sin_coincidencia" });
+                        return res.status(409).json({ error: "El archivo tiene un lote previo incompleto (" + Number(count || 0) + " de 491 registros). No se duplicó ni se modificó." });
+                    }
                     const allowed = new Set(["Vanessa","Valery","Helen"]);
                     if (input.some(r => !allowed.has(String(r.empleado||"")) || !Number.isInteger(Number(r.fila_origen)) || Number(r.fila_origen)<2 || !String(r.nombre||"").trim()))
                         return res.status(400).json({ error: "Hay casos sin auxiliar, fila Excel o nombre válido." });
